@@ -68,15 +68,32 @@ export async function applyTrainer(
 // /admin/v0 → 서버 루트 (/api/v1 호출용)
 const apiRootUrl = () => getApiBaseUrl().replace(/\/admin\/v0\/?$/, "");
 
+// 계정 이메일(accountEmail) — 결과 수신 이메일 기본값. 소셜 계정은 null 일 수 있음
+export async function getMyAccountEmail(): Promise<string | null> {
+  const token = sessionStorage.getItem(TRAINER_APPLY_TOKEN_KEY);
+  if (!token) return null;
+  try {
+    const { data } = await axios.get<{ accountEmail?: string | null }>(
+      `${apiRootUrl()}/api/v1/trainer-applications/me`,
+      { headers: { Authorization: token } }
+    );
+    return data.accountEmail ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// contactEmail: 승인·반려 결과를 받을 이메일 (계정에 이메일이 없으면 필수)
 export async function applyTrainerAsUser(
-  profileImageIds: number[]
+  profileImageIds: number[],
+  contactEmail: string
 ): Promise<TrainerApplication> {
   const token = sessionStorage.getItem(TRAINER_APPLY_TOKEN_KEY);
   if (!token) throw new Error("로그인 정보가 만료됐어요. 다시 로그인해주세요.");
   try {
     const { data } = await axios.post<TrainerApplication>(
       `${apiRootUrl()}/api/v1/trainer-applications`,
-      { profileImageIds },
+      { profileImageIds, contactEmail: contactEmail.trim() },
       { headers: { Authorization: token } }
     );
     return data;

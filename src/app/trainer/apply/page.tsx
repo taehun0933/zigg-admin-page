@@ -7,6 +7,7 @@ import AdminIcon from "@/components/admin/AdminIcon";
 import {
   applyTrainer,
   applyTrainerAsUser,
+  getMyAccountEmail,
   uploadTrainerProfileImage,
 } from "@/apis/trainer";
 import { errorMessageOf } from "@/utils/oauthRouting";
@@ -37,7 +38,13 @@ export default function TrainerApplyPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("social") === "1") setSocial(true);
+    if (params.get("social") === "1") {
+      setSocial(true);
+      // 계정 이메일이 있으면 결과 수신 이메일 기본값으로 (수정 가능). 없으면 빈칸 → 필수 입력
+      getMyAccountEmail().then((v) => {
+        if (v) setEmail((cur) => cur || v);
+      });
+    }
     if (params.get("rejected") === "1") setRejectedReason(params.get("reason") ?? "");
   }, []);
 
@@ -54,8 +61,9 @@ export default function TrainerApplyPage() {
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const pwMismatch = pw2.length > 0 && pw !== pw2;
+  // 소셜 전환 신청도 결과 수신 이메일은 필수 (email 상태 재사용)
   const canSubmit = social
-    ? !submitting
+    ? emailValid && !submitting
     : emailValid && pw.length >= 8 && pw === pw2 && !submitting;
 
   const submit = async (e: React.FormEvent) => {
@@ -69,7 +77,7 @@ export default function TrainerApplyPage() {
         profileImageIds.push(await uploadTrainerProfileImage(p.file));
       }
       if (social) {
-        await applyTrainerAsUser(profileImageIds);
+        await applyTrainerAsUser(profileImageIds, email);
       } else {
         await applyTrainer({
           email,
@@ -137,6 +145,24 @@ export default function TrainerApplyPage() {
               onSubmit={submit}
               style={{ display: "flex", flexDirection: "column", gap: 14 }}
             >
+              {social && (
+                <div>
+                  <Field label="결과 받을 이메일">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="trainer@example.com"
+                      style={inputStyle}
+                      autoComplete="email"
+                      required
+                    />
+                  </Field>
+                  <div style={{ fontSize: 11.5, color: "var(--admin-ink-3)", marginTop: 6, lineHeight: 1.5 }}>
+                    승인·반려 결과를 이 주소로 보내드려요. 로그인은 지금 쓰신 소셜 계정으로 해요.
+                  </div>
+                </div>
+              )}
               {!social && (
                 <>
               <Field label="이메일 (로그인 아이디)">

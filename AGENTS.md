@@ -31,7 +31,7 @@ Next.js 15 (App Router) + 인라인 스타일/CSS Module. 배포 = `main` → Ve
 
 | 경로 | 대상 | 방식 |
 |---|---|---|
-| `/signin` | 강사 | 카카오·Apple 소셜 (Google 은 UI만, 백엔드 미연동). **TRAINER 권한만 통과** — 일반 유저·승인대기·반려·ADMIN 은 사유 안내 |
+| `/signin` | 강사 | 카카오·Apple·Google 소셜 (Google 은 GIS 공식 버튼을 디자인 버튼 위에 투명하게 겹침). **TRAINER 권한만 통과** — 일반 유저·승인대기·반려·ADMIN 은 사유 안내 |
 | `/signin/kakao` | 강사 | 카카오 인가코드 콜백 |
 | `/admin-signin` | 관리자(+이메일 가입 강사) | 이메일·비밀번호 |
 

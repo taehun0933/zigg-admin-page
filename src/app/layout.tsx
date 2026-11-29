@@ -5,6 +5,16 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ZIGG Admin",
   description: "ZIGG X Godition 관리자 페이지",
+  // 카톡·SNS 링크 미리보기 — og:image 가 없으면 카톡이 페이지 첫 사진(로그인 사진벽)을 집어간다.
+  // cms·teacher 도메인 모두 같은 배포라 이미지 절대경로는 cms 기준
+  metadataBase: new URL("https://cms.achoom-zigg.com"),
+  openGraph: {
+    title: "ZIGG",
+    siteName: "ZIGG",
+    locale: "ko_KR",
+    type: "website",
+    images: [{ url: "/zigg-logo.png", width: 1024, height: 1024, alt: "ZIGG" }],
+  },
 };
 
 // 브라우저 자동번역(구글 번역)이 텍스트 노드를 <font>로 감싸면 React가

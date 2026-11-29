@@ -53,12 +53,13 @@ export const authService = {
     }
   },
 
-  // 카카오·애플 로그인. TRAINER 만 바로 로그인 처리(ADMIN 은 토큰 버림),
+  // 카카오·애플·구글 로그인. TRAINER 만 바로 로그인 처리(ADMIN 은 토큰 버림),
   // 아직 강사가 아니면 토큰을 sessionStorage 에만 두고(관리자 화면 진입 차단) 전환 신청에 사용한다.
   oauthLogin: async (
     payload:
       | { platform: "KAKAO"; code: string; redirectUri: string }
       | { platform: "APPLE"; idToken: string }
+      | { platform: "GOOGLE"; idToken: string }
   ): Promise<OAuthLoginResult> => {
     try {
       const response = await axios.post<OAuthLoginResult>(

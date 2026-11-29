@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/apis/login";
@@ -10,7 +10,7 @@ import AuthShell, {
   KakaoSymbol,
   authStyles as s,
 } from "@/components/auth/AuthShell";
-import { getAppleIdToken, startKakaoLogin } from "@/utils/socialLogin";
+import { getAppleIdToken, mountGoogleButton, startKakaoLogin } from "@/utils/socialLogin";
 import {
   errorMessageOf,
   nextPathAfterOAuth,
@@ -52,13 +52,10 @@ export default function TrainerSignInPage() {
     }
   };
 
-  const handleApple = async () => {
-    reset();
-    setBusy(true);
-    try {
-      const idToken = await getAppleIdToken();
-      if (!idToken) return; // 팝업 닫음
-      const result = await authService.oauthLogin({ platform: "APPLE", idToken });
+  // 애플·구글 공통: id_token → 백엔드 로그인 → 결과별 이동/안내
+  const loginWithIdToken = useCallback(
+    async (platform: "APPLE" | "GOOGLE", idToken: string) => {
+      const result = await authService.oauthLogin({ platform, idToken });
       const next = nextPathAfterOAuth(result);
       if (next.loggedIn) {
         setIsLoggedIn(true);
@@ -66,6 +63,17 @@ export default function TrainerSignInPage() {
       } else {
         setNotice(oauthNoticeFromQuery(new URL(next.path, window.location.origin).searchParams));
       }
+    },
+    [router, setIsLoggedIn]
+  );
+
+  const handleApple = async () => {
+    reset();
+    setBusy(true);
+    try {
+      const idToken = await getAppleIdToken();
+      if (!idToken) return; // 팝업 닫음
+      await loginWithIdToken("APPLE", idToken);
     } catch (err) {
       setError(errorMessageOf(err, "Apple 로그인에 실패했어요."));
     } finally {
@@ -73,10 +81,30 @@ export default function TrainerSignInPage() {
     }
   };
 
-  // TODO: 백엔드 /trainer/oauth/login 에 GOOGLE 추가 후 연동
-  const handleGoogle = () => {
+  // 구글: 공식 GIS 버튼을 디자인 버튼 위에 투명하게 겹쳐 클릭을 받는다
+  const googleSlot = useRef<HTMLDivElement>(null);
+  const [googleReady, setGoogleReady] = useState(false);
+  useEffect(() => {
+    const el = googleSlot.current;
+    if (!el) return;
+    mountGoogleButton(el, async (idToken) => {
+      reset();
+      setBusy(true);
+      try {
+        await loginWithIdToken("GOOGLE", idToken);
+      } catch (err) {
+        setError(errorMessageOf(err, "Google 로그인에 실패했어요."));
+      } finally {
+        setBusy(false);
+      }
+    })
+      .then(() => setGoogleReady(true))
+      .catch(() => setGoogleReady(false));
+  }, [loginWithIdToken]);
+
+  const handleGoogleFallback = () => {
     reset();
-    setInfo("Google 로그인은 준비 중이에요. 카카오 또는 Apple로 로그인해주세요.");
+    setError("Google 로그인을 불러오지 못했어요. 잠시 후 다시 시도해주세요.");
   };
 
   return (
@@ -102,11 +130,24 @@ export default function TrainerSignInPage() {
           <AppleSymbol />
           Apple로 계속하기
         </button>
-        <button type="button" className={`${s.social} ${s.google}`} onClick={handleGoogle} disabled={busy}>
-          <GoogleSymbol />
-          Google로 계속하기
-          <span className={s.soon}>준비 중</span>
-        </button>
+        <div className={s.googleWrap}>
+          <button
+            type="button"
+            className={`${s.social} ${s.google}`}
+            onClick={handleGoogleFallback}
+            disabled={busy}
+            tabIndex={googleReady ? -1 : 0}
+          >
+            <GoogleSymbol />
+            Google로 계속하기
+          </button>
+          <div
+            ref={googleSlot}
+            className={s.googleOverlay}
+            style={{ pointerEvents: googleReady && !busy ? "auto" : "none" }}
+            aria-label="Google로 계속하기"
+          />
+        </div>
 
         {error && <div className={`${s.notice} ${s.error}`}>{error}</div>}
         {info && <div className={`${s.notice} ${s.info}`}>{info}</div>}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { getApiMode, setApiMode, type ApiMode } from "@/utils/apiConfig";
@@ -119,7 +120,8 @@ const ServerToggle: React.FC<ServerToggleProps> = ({ compact = false }) => {
         })}
       </div>
 
-      {pending && (
+      {/* body 로 포탈 — 로그인 화면 헤더(z-index 쌓임 맥락) 안에 두면 카드 뒤로 깔려 클릭이 안 된다 */}
+      {pending && createPortal(
         <div
           style={{
             position: "fixed",
@@ -186,7 +188,8 @@ const ServerToggle: React.FC<ServerToggleProps> = ({ compact = false }) => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

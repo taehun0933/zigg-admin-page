@@ -227,6 +227,22 @@
   color: var(--tx);
   border: 1px solid var(--glass-line);
 }
+/* 구글: 공식 GIS 버튼을 투명하게 겹쳐 클릭만 받는다 (보이는 건 디자인 버튼) */
+.googleWrap {
+  position: relative;
+}
+.googleWrap > .social {
+  width: 100%;
+}
+.googleOverlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0.01;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .soon {
   position: absolute;
   right: 16px;

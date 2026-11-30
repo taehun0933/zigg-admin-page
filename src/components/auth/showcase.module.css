@@ -1,0 +1,633 @@
+/* 강사 로그인 — 카드 + 강사 스튜디오 소개(3단계 프레임) 2단 배치
+   색 변수(--violet, --blue-light, --tx, --glass-line …)는 auth.module.css 의 .page 에서 상속.
+   주인공은 가운데 프레임 하나 — 나머지는 조용하게. */
+
+.duo {
+  --tape: #ffd84d; /* 연습실 바닥 스파이크 테이프 = 피드백 마커·대기 표시 */
+  --frame: rgba(14, 10, 30, 0.9);
+  gap: clamp(36px, 5vw, 84px);
+  padding-left: clamp(16px, 4vw, 56px);
+  padding-right: clamp(16px, 4vw, 56px);
+}
+.cardCol {
+  flex: none;
+  width: 100%;
+  max-width: 420px;
+}
+.asideCol {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 600px;
+}
+
+/* ---------- 제목 ---------- */
+.title {
+  margin: 0 0 20px;
+  font-size: clamp(26px, 2.7vw, 38px);
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+}
+
+/* ---------- 단계 탭 ---------- */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.step:hover {
+  color: #fff;
+}
+.step:focus-visible {
+  outline: 2px solid var(--blue-light);
+  outline-offset: 2px;
+}
+.stepOn {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stepOn .num {
+  background: var(--violet);
+}
+/* 다음 단계까지 남은 시간 */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--blue-light);
+  transform-origin: left;
+  animation: progress linear both;
+}
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- 프레임 ---------- */
+.player {
+  position: relative;
+  aspect-ratio: 16 / 10.5;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  background: #120d24;
+  box-shadow: 0 48px 100px -36px rgba(0, 0, 0, 0.9);
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  animation: sceneIn 0.45s ease both;
+}
+@keyframes sceneIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- 1. 클래스 열기 ---------- */
+.classScene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: hidden;
+}
+.backdrop {
+  position: absolute;
+  inset: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  object-fit: cover;
+  filter: blur(10px) brightness(0.45) saturate(0.7);
+}
+.classCard {
+  position: relative;
+  display: flex;
+  width: min(440px, 100%);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--frame);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.9);
+}
+.classThumb {
+  flex: none;
+  width: 36%;
+  object-fit: cover;
+}
+.classBody {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 16px 14px;
+}
+.classHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.classHead b {
+  font-size: 16px;
+  font-weight: 800;
+  word-break: keep-all;
+}
+.status {
+  display: grid;
+}
+.status > span {
+  grid-area: 1 / 1;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+}
+/* 관리자 승인 → 운영 중 */
+.statusWait {
+  background: rgba(255, 216, 77, 0.16);
+  color: var(--tape);
+  animation: hideAt 6s steps(1) both;
+}
+.statusLive {
+  background: rgba(107, 202, 255, 0.18);
+  color: var(--blue-light);
+  animation: showAt 6s steps(1) both;
+}
+@keyframes hideAt {
+  0% { opacity: 1; }
+  45%, 100% { opacity: 0; }
+}
+@keyframes showAt {
+  0% { opacity: 0; }
+  45%, 100% { opacity: 1; }
+}
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.facts dt {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.facts dd {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* ---------- 2. 수강생 목록 ---------- */
+.listScene {
+  position: absolute;
+  inset: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background:
+    radial-gradient(80% 60% at 0% 0%, rgba(138, 56, 245, 0.2), transparent 60%),
+    #100b22;
+}
+.gridTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.gridTop b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.gridTop span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+.gridHead {
+  padding-bottom: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+.gridHead:first-child {
+  text-align: left;
+}
+.gridName b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.gridName small {
+  display: block;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+.cell {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cellDone {
+  background: rgba(138, 56, 245, 0.28);
+  color: #e3d2ff;
+}
+.cellWait {
+  background: rgba(255, 216, 77, 0.16);
+  color: var(--tape);
+}
+.cellNone {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+/* 다음 단계(피드백)로 이어지는 칸 */
+.cellFocus {
+  animation: focusRing 1.6s 1s ease-in-out infinite;
+}
+@keyframes focusRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0.5); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 216, 77, 0.25); }
+}
+
+/* ---------- 3. 피드백 플레이어 ---------- */
+.videoScene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 40%;
+  filter: saturate(0.8) brightness(0.78);
+}
+.frameShade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 6, 28, 0.5) 0%, transparent 26%, transparent 48%, rgba(8, 5, 22, 0.92) 100%),
+    linear-gradient(140deg, rgba(138, 56, 245, 0.24), rgba(47, 140, 240, 0.08));
+}
+.meta {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.week {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--violet);
+  font-weight: 700;
+}
+.who {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+}
+
+/* 수강생 폰 알림 — 코멘트가 다 끝난 뒤 위에서 내려온다 */
+.push {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: min(330px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(250, 250, 255, 0.94);
+  color: #16121f;
+  box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.8);
+  transform: translate(-50%, -140%);
+  animation: push 12s ease infinite both;
+}
+.push img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #0b0916;
+}
+.push b {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+}
+.push p {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+@keyframes push {
+  0%, 86% { transform: translate(-50%, -140%); }
+  90%, 98% { transform: translate(-50%, 0); }
+  100% { transform: translate(-50%, -140%); }
+}
+
+.bar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: #fff;
+  animation: playhead 12s linear infinite;
+}
+.fill::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+/* 86% 지점에 끝까지 재생 → 이후 앱 알림 */
+@keyframes playhead {
+  from { width: 0; }
+  86%, to { width: 100%; }
+}
+/* 스파이크 테이프 마커 — 살짝 비뚤게 붙인 노란 테이프 조각 */
+.tape {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 7px;
+  margin: -3.5px 0 0 -8px;
+  border-radius: 1.5px;
+  background: var(--tape);
+  transform: rotate(-8deg);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  animation: 12s ease infinite both;
+}
+.time {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 코멘트 — 재생헤드가 닿은 마커 위에 하나씩 */
+.comments {
+  position: absolute;
+  left: 18px;
+  right: 58px; /* 재생시간 폭만큼 빼서 트랙과 같은 폭 */
+  bottom: 44px;
+  height: 0;
+}
+.bubble {
+  --w: min(280px, 82%);
+  position: absolute;
+  bottom: 0;
+  width: var(--w);
+  left: clamp(0px, calc(var(--pos) - 28px), calc(100% - var(--w)));
+  padding: 12px 14px 13px;
+  border-radius: 14px;
+  background: var(--frame);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  animation: 12s ease infinite both;
+}
+.code {
+  display: inline-block;
+  margin-bottom: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--tape);
+  color: #1a1400;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bubble p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.b1 { animation-name: c1; }
+.b2 { animation-name: c2; }
+.b3 { animation-name: c3; }
+.t1 { animation-name: m1; }
+.t2 { animation-name: m2; }
+.t3 { animation-name: m3; }
+/* 재생헤드가 86% 에 끝까지 가므로 마커 19/42/75% → 시간축 16/36/65% */
+@keyframes c1 {
+  0%, 15% { opacity: 0; transform: translateY(8px); }
+  18%, 33% { opacity: 1; transform: none; }
+  36%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes c2 {
+  0%, 35% { opacity: 0; transform: translateY(8px); }
+  38%, 62% { opacity: 1; transform: none; }
+  65%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes c3 {
+  0%, 64% { opacity: 0; transform: translateY(8px); }
+  67%, 84% { opacity: 1; transform: none; }
+  87%, 100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes m1 {
+  0%, 15%, 36%, 100% { transform: rotate(-8deg) scale(1); }
+  18%, 33% { transform: rotate(-8deg) scale(1.35); }
+}
+@keyframes m2 {
+  0%, 35%, 65%, 100% { transform: rotate(6deg) scale(1); }
+  38%, 62% { transform: rotate(6deg) scale(1.35); }
+}
+@keyframes m3 {
+  0%, 64%, 87%, 100% { transform: rotate(-8deg) scale(1); }
+  67%, 84% { transform: rotate(-8deg) scale(1.35); }
+}
+
+.caption {
+  min-height: 2.9em; /* 단계마다 문구 길이가 달라도 아래가 출렁이지 않게 */
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--tx-2);
+  word-break: keep-all;
+}
+
+/* ---------- 반응형 ---------- */
+/* 820 이하: 카드 위 / 소개 아래 1단 */
+@media (max-width: 820px) {
+  .duo {
+    flex-direction: column;
+    align-items: center;
+    gap: 48px;
+  }
+  .asideCol {
+    width: 100%;
+    max-width: 540px;
+  }
+}
+
+@media (max-width: 520px) {
+  .duo {
+    gap: 40px;
+  }
+  .title {
+    font-size: 24px;
+    margin-bottom: 16px;
+  }
+  .steps {
+    gap: 4px;
+  }
+  .step {
+    gap: 6px;
+    height: 38px;
+    padding: 0 6px;
+    font-size: 12.5px;
+    border-radius: 9px;
+  }
+  .num {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .player {
+    aspect-ratio: 1 / 0.92;
+    border-radius: 16px;
+  }
+  .listScene {
+    padding: 14px;
+  }
+  .classCard {
+    flex-direction: column;
+  }
+  .classThumb {
+    width: 100%;
+    height: 96px;
+  }
+  .grid {
+    gap: 4px;
+  }
+  .cell {
+    height: 30px;
+    font-size: 10.5px;
+  }
+  .bubble {
+    --w: min(260px, 92%);
+  }
+  .bubble p {
+    font-size: 13.5px;
+  }
+}
+
+/* 아주 좁은 화면: 탭 번호 숨겨 글자 공간 확보 */
+@media (max-width: 360px) {
+  .num {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .progress,
+  .fill,
+  .bubble,
+  .tape,
+  .push,
+  .cellFocus,
+  .statusWait,
+  .statusLive {
+    animation: none;
+  }
+  /* 정지 화면: 완료 상태로 */
+  .statusWait {
+    opacity: 0;
+  }
+  .fill {
+    width: 42%;
+  }
+  .b2 {
+    opacity: 1;
+  }
+}

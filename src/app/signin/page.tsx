@@ -10,6 +10,7 @@ import AuthShell, {
   KakaoSymbol,
   authStyles as s,
 } from "@/components/auth/AuthShell";
+import FeedbackShowcase from "@/components/auth/FeedbackShowcase";
 import { getAppleIdToken, mountGoogleButton, startKakaoLogin } from "@/utils/socialLogin";
 import {
   errorMessageOf,
@@ -108,10 +109,9 @@ export default function TrainerSignInPage() {
   };
 
   return (
-    <AuthShell badge="FOR TRAINERS">
+    <AuthShell badge="강사 전용" aside={<FeedbackShowcase />}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={s.zmark} src="/auth/zigg-icon.webp" alt="" />
-      <div className={s.kick}>ZIGG TRAINER STUDIO</div>
       <h1 className={s.title}>
         <span className={s.accent}>강사</span> 로그인
       </h1>
@@ -155,12 +155,7 @@ export default function TrainerSignInPage() {
       </div>
 
       <div className={s.foot}>
-        <div>
-          아직 강사가 아니신가요?{" "}
-          <button type="button" className={s.link} onClick={() => router.push("/trainer/apply")}>
-            이메일로 강사 신청하기 ›
-          </button>
-        </div>
+        <div>아직 강사가 아니신가요? ZIGG 앱 계정으로 로그인하면 바로 강사 신청할 수 있어요.</div>
         <div>
           <button type="button" className={s.subtle} onClick={() => router.push("/admin-signin")}>
             관리자 · 이메일 계정 로그인

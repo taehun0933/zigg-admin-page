@@ -3,6 +3,7 @@
 import React from "react";
 import ServerToggle from "@/components/admin/ServerToggle";
 import s from "./auth.module.css";
+import sh from "./showcase.module.css";
 
 // 랜딩 히어로와 같은 연습 사진 16장 (public/auth/rehearsal)
 const PHOTOS = Array.from(
@@ -45,16 +46,19 @@ function PhotoWall() {
   );
 }
 
-/** 로그인 화면 공용 레이아웃 — 사진벽 배경 + 상단 브랜드 + 가운데 글래스 카드 */
+/** 로그인 화면 공용 레이아웃 — 사진벽 배경 + 상단 브랜드 + 가운데 글래스 카드 (aside 지정 시 카드 + 소개 2단) */
 export default function AuthShell({
   badge,
   children,
   bare = false,
+  aside,
 }: {
   badge: string;
   children: React.ReactNode;
   /** true 면 카드 없이 가운데 내용만 (콜백 로딩 화면 등) */
   bare?: boolean;
+  /** 지정하면 카드 옆(모바일은 아래)에 소개 영역을 함께 배치 */
+  aside?: React.ReactNode;
 }) {
   return (
     <div className={s.page}>
@@ -70,7 +74,14 @@ export default function AuthShell({
         <div className={s.spacer} />
         <ServerToggle compact />
       </header>
-      <main className={s.main}>{bare ? children : <div className={s.card}>{children}</div>}</main>
+      {aside && !bare ? (
+        <main className={`${s.main} ${sh.duo}`}>
+          <div className={`${s.card} ${sh.cardCol}`}>{children}</div>
+          <div className={sh.asideCol}>{aside}</div>
+        </main>
+      ) : (
+        <main className={s.main}>{bare ? children : <div className={s.card}>{children}</div>}</main>
+      )}
     </div>
   );
 }

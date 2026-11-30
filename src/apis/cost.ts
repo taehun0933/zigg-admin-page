@@ -9,29 +9,25 @@ export interface BudgetAutoBlock {
   users: string[];
 }
 
-/** 비용 알림 설정 (AWS Budgets) */
+/** 비용 알림 설정 (AWS Budgets) — 금액은 모두 USD */
 export interface BudgetAlertSetting {
   /** AWS 에 예산이 있는지. false 면 나머지 값은 비어 있음 */
   configured: boolean;
   budgetName: string;
-  limitKrw: number | null;
   limitUsd: number | null;
-  stepKrw: number | null;
-  /** 메일이 발송되는 금액들 (원, 오름차순) */
-  thresholdsKrw: number[];
+  /** 알림 간격 (= 첫 알림 금액) */
+  stepUsd: number | null;
+  /** 메일이 발송되는 금액들 (오름차순) */
+  thresholdsUsd: number[];
   emails: string[];
   actualSpendUsd: number | null;
-  actualSpendKrw: number | null;
   forecastedSpendUsd: number | null;
-  forecastedSpendKrw: number | null;
-  /** USD→KRW 환산 환율 (최근 확정 인보이스) */
-  exchangeRate: number;
   autoBlock: BudgetAutoBlock | null;
 }
 
 export interface BudgetAlertSettingRequest {
-  limitKrw: number;
-  stepKrw: number;
+  limitUsd: number;
+  stepUsd: number;
   emails: string[];
 }
 

@@ -7,10 +7,10 @@ import {
   getBudgetSetting,
   updateBudgetSetting,
 } from "@/apis/cost";
-import { formatWon } from "@/utils/finance";
+import { formatUsd } from "@/utils/finance";
 
 /** 백엔드 제한과 동일 (AdminBudgetService) */
-const MIN_KRW = 10_000;
+const MIN_USD = 1;
 const MAX_NOTIFICATIONS = 10;
 const MAX_EMAILS = 10;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -31,17 +31,19 @@ const ACTION_STATUS_LABEL: Record<string, string> = {
   RESET_FAILURE: "초기화 실패",
 };
 
-const manwon = (krw: number) =>
-  krw % 10_000 === 0 ? `${(krw / 10_000).toLocaleString("ko-KR")}만` : formatWon(krw);
-
-/** 백엔드와 같은 규칙: step, 2·step, … 한도 미만 + 한도 */
+/** 백엔드와 같은 규칙: step, 2·step, … 한도 미만 + 한도 (센트 단위로 계산해 소수 오차 방지) */
 const calcThresholds = (limit: number, step: number): number[] => {
-  if (!(limit > 0) || !(step > 0)) return [];
+  const l = Math.round(limit * 100);
+  const st = Math.round(step * 100);
+  if (!(l > 0) || !(st > 0)) return [];
   const out: number[] = [];
-  for (let v = step; v < limit && out.length <= MAX_NOTIFICATIONS; v += step) out.push(v);
-  out.push(limit);
+  for (let v = st; v < l && out.length <= MAX_NOTIFICATIONS; v += st) out.push(v / 100);
+  out.push(l / 100);
   return out;
 };
+
+/** $35 / $34.50 처럼 정수면 소수점 생략 */
+const usd = (n: number) => (Number.isInteger(n) ? `$${n.toLocaleString("en-US")}` : formatUsd(n));
 
 const parseEmails = (text: string): string[] =>
   Array.from(
@@ -77,8 +79,8 @@ const BudgetAlertCard: React.FC = () => {
     load();
   }, [load]);
 
-  const spend = setting?.actualSpendKrw ?? 0;
-  const limit = setting?.limitKrw ?? 0;
+  const spend = setting?.actualSpendUsd ?? 0;
+  const limit = setting?.limitUsd ?? 0;
   const pct = limit > 0 ? Math.min(100, (spend / limit) * 100) : 0;
   const barColor =
     pct >= 100 ? "var(--admin-red)" : pct >= 80 ? "var(--admin-warn)" : "var(--admin-blue)";
@@ -99,7 +101,7 @@ const BudgetAlertCard: React.FC = () => {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-ink)" }}>AWS 비용 알림</div>
           <div style={{ fontSize: 12, color: "var(--admin-ink-3)", marginTop: 4 }}>
-            설정한 금액을 넘을 때마다 AWS 가 메일을 보냅니다 · 실제 사용액(VAT 포함) 기준, 매월 초기화
+            설정한 금액(USD)을 넘을 때마다 AWS 가 메일을 보냅니다 · 실제 사용액 기준, 매월 초기화
           </div>
         </div>
         <button
@@ -142,9 +144,9 @@ const BudgetAlertCard: React.FC = () => {
                   이번 달 사용
                 </span>
                 <span style={{ fontSize: 13, color: "var(--admin-ink-2)", fontVariantNumeric: "tabular-nums" }}>
-                  <b style={{ fontSize: 18, color: "var(--admin-ink)" }}>{formatWon(spend)}</b>
+                  <b style={{ fontSize: 18, color: "var(--admin-ink)" }}>{formatUsd(spend)}</b>
                   {" / 한도 "}
-                  {formatWon(limit)}
+                  {usd(limit)}
                 </span>
               </div>
               <div style={{ height: 8, borderRadius: 4, background: "var(--admin-bg)", overflow: "hidden" }}>
@@ -154,7 +156,7 @@ const BudgetAlertCard: React.FC = () => {
 
             {/* 알림 금액 — 한 줄 고정, 넘치면 가로 스크롤 */}
             <div style={{ display: "flex", gap: 6, overflowX: "auto", height: 26, flexShrink: 0 }}>
-              {setting.thresholdsKrw.map((t) => (
+              {setting.thresholdsUsd.map((t) => (
                 <span
                   key={t}
                   style={{
@@ -163,7 +165,7 @@ const BudgetAlertCard: React.FC = () => {
                     color: spend >= t ? "var(--admin-blue)" : "var(--admin-ink-2)",
                   }}
                 >
-                  {manwon(t)}원
+                  {usd(t)}
                 </span>
               ))}
             </div>
@@ -230,24 +232,24 @@ const BudgetEditModal: React.FC<{
   onClose: () => void;
   onSaved: (next: BudgetAlertSetting) => void;
 }> = ({ setting, onClose, onSaved }) => {
-  const [limitMan, setLimitMan] = useState(String((setting.limitKrw ?? 300_000) / 10_000));
-  const [stepMan, setStepMan] = useState(String((setting.stepKrw ?? 50_000) / 10_000));
+  const [limitText, setLimitText] = useState(String(setting.limitUsd ?? 200));
+  const [stepText, setStepText] = useState(String(setting.stepUsd ?? 35));
   const [emailText, setEmailText] = useState(setting.emails.join("\n"));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const limitKrw = Math.round(Number(limitMan) * 10_000);
-  const stepKrw = Math.round(Number(stepMan) * 10_000);
-  const thresholds = useMemo(() => calcThresholds(limitKrw, stepKrw), [limitKrw, stepKrw]);
+  const limitUsd = Math.round(Number(limitText) * 100) / 100;
+  const stepUsd = Math.round(Number(stepText) * 100) / 100;
+  const thresholds = useMemo(() => calcThresholds(limitUsd, stepUsd), [limitUsd, stepUsd]);
   const emails = useMemo(() => parseEmails(emailText), [emailText]);
   const badEmail = emails.find((e) => !EMAIL_RE.test(e));
 
   const problem =
-    !(limitKrw >= MIN_KRW)
-      ? "한도는 1만원 이상이어야 해요."
-      : !(stepKrw >= MIN_KRW)
-      ? "알림 간격은 1만원 이상이어야 해요."
-      : stepKrw > limitKrw
+    !(limitUsd >= MIN_USD)
+      ? "한도는 $1 이상이어야 해요."
+      : !(stepUsd >= MIN_USD)
+      ? "알림 간격은 $1 이상이어야 해요."
+      : stepUsd > limitUsd
       ? "알림 간격이 한도보다 클 수 없어요."
       : thresholds.length > MAX_NOTIFICATIONS
       ? `알림은 최대 ${MAX_NOTIFICATIONS}개예요. 간격을 늘려 주세요.`
@@ -264,7 +266,7 @@ const BudgetEditModal: React.FC<{
     setSaving(true);
     setErr(null);
     try {
-      onSaved(await updateBudgetSetting({ limitKrw, stepKrw, emails }));
+      onSaved(await updateBudgetSetting({ limitUsd, stepUsd, emails }));
     } catch (e: any) {
       setErr(e?.message || "저장에 실패했어요.");
     } finally {
@@ -281,25 +283,27 @@ const BudgetEditModal: React.FC<{
       >
         <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>AWS 비용 알림 설정</div>
         <div style={{ fontSize: 12, color: "var(--admin-ink-3)", marginBottom: 18 }}>
-          환율 {Number(setting.exchangeRate).toLocaleString("ko-KR")}원/$ (최근 청구서 기준)으로 달러로 바꿔 AWS 에 반영해요.
+          금액은 달러(USD) 기준이에요. 저장하면 바로 AWS 에 반영돼요.
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
-          <Labeled label="월 한도 (만원)">
+          <Labeled label="월 한도 ($)">
             <input
               type="number"
               min={1}
-              value={limitMan}
-              onChange={(e) => setLimitMan(e.target.value)}
+              step="0.01"
+              value={limitText}
+              onChange={(e) => setLimitText(e.target.value)}
               style={input}
             />
           </Labeled>
-          <Labeled label="알림 간격 (만원)">
+          <Labeled label="알림 간격 ($)">
             <input
               type="number"
               min={1}
-              value={stepMan}
-              onChange={(e) => setStepMan(e.target.value)}
+              step="0.01"
+              value={stepText}
+              onChange={(e) => setStepText(e.target.value)}
               style={input}
             />
           </Labeled>
@@ -309,7 +313,7 @@ const BudgetEditModal: React.FC<{
           <div style={{ display: "flex", gap: 6, overflowX: "auto", height: 26, marginBottom: 14 }}>
             {thresholds.slice(0, MAX_NOTIFICATIONS + 1).map((t) => (
               <span key={t} style={{ ...chip, background: "var(--admin-bg)", color: "var(--admin-ink-2)" }}>
-                {manwon(t)}원
+                {usd(t)}
               </span>
             ))}
           </div>

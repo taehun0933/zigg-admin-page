@@ -67,11 +67,11 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "kpi-signup", x: 3, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
   { i: "kpi-auditions", x: 6, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
   { i: "kpi-applications", x: 9, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
-  { i: "today", x: 0, y: 2, w: 12, h: 4, minW: 4, minH: 3 },
-  { i: "revenue", x: 0, y: 6, w: 8, h: 7, minW: 4, minH: 5 },
-  { i: "pending", x: 8, y: 6, w: 4, h: 7, minW: 3, minH: 4 },
-  { i: "growth", x: 0, y: 13, w: 8, h: 6, minW: 4, minH: 4 },
-  { i: "countries", x: 8, y: 13, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: "today", x: 0, y: 2, w: 12, h: 5, minW: 4, minH: 3 },
+  { i: "revenue", x: 0, y: 7, w: 8, h: 7, minW: 4, minH: 5 },
+  { i: "pending", x: 8, y: 7, w: 4, h: 7, minW: 3, minH: 4 },
+  { i: "growth", x: 0, y: 14, w: 8, h: 6, minW: 4, minH: 4 },
+  { i: "countries", x: 8, y: 14, w: 4, h: 6, minW: 3, minH: 4 },
 ];
 const CARD_ORDER = DEFAULT_LAYOUT.map((l) => l.i as CardId);
 
@@ -1194,7 +1194,7 @@ const DashboardPage: React.FC = () => {
           <KpiCard
             label="진행중 오디션"
             value={overview?.totalAuditions ?? null}
-            trendLabel="누적"
+            trendLabel="실시간 (KST 오늘 기준)"
             tone="warn"
           />
         );

@@ -88,3 +88,47 @@ export const sendDirectNotification = async (
     throw handleApiError(error);
   }
 };
+
+export type AdminNotificationSendType = "BROADCAST" | "INQUIRY_PROMPT" | "AUDITION" | "DIRECT";
+
+/** 관리자 알림 발송 기록 1건 */
+export interface AdminNotificationLog {
+  id: number;
+  sendType: AdminNotificationSendType;
+  title: string;
+  body: string | null;
+  imageUrls: string[];
+  /** 개인 발송 대상 userId (전체 발송이면 빈 배열) */
+  targetUserIds: number[];
+  /** 개인 발송만 값이 있음 */
+  requestedCount: number | null;
+  sentCount: number | null;
+  auditionId: number | null;
+  senderUserId: number | null;
+  senderName: string | null;
+  /** UTC LocalDateTime ("Z" 없음) */
+  createdAt: string;
+}
+
+export interface AdminNotificationLogPage {
+  items: AdminNotificationLog[];
+  page: number;
+  size: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+/** 관리자 알림 발송 기록 (최신순, page 0-base) */
+export const getNotificationHistory = async (
+  page = 0,
+  size = 10
+): Promise<AdminNotificationLogPage> => {
+  try {
+    const res = await apiClient.get<AdminNotificationLogPage>("/notifications/history", {
+      params: { page, size },
+    });
+    return res.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};

@@ -5,6 +5,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary, inputStyle } from "@/components/admin/PageShell";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import UserAvatar from "@/components/admin/UserAvatar";
+import ProductPriceSection from "@/components/admin/ProductPriceSection";
 import {
   searchUsersByNickname,
   grantTickets,
@@ -686,6 +687,9 @@ const TicketPage: React.FC = () => {
           )}
         </div>
         )}
+
+        {/* 상품 가격 (USD) — 대시보드 추정 매출 계산용 */}
+        <ProductPriceSection />
       </PageShell>
     </AdminShell>
   );

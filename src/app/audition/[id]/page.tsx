@@ -74,7 +74,6 @@ const AuditionDetailPage: React.FC = () => {
   const [posFilter, setPosFilter] = useState<PosKey>("all");
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [scrollPct, setScrollPct] = useState(0);
   const [currentIdx, setCurrentIdx] = useState(1);
 
   // rail: DB-backed lists
@@ -96,6 +95,14 @@ const AuditionDetailPage: React.FC = () => {
   const [scrollTarget, setScrollTarget] = useState<number | null>(null);
 
   const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  // 스크롤 핸들러가 최신 카드 개수를 읽기 위한 ref (effect 재등록 없이)
+  const contentLenRef = useRef(0);
+  contentLenRef.current = content.length;
+  // 카드 ref 등록 — 안정 콜백이라 memo 된 카드가 리렌더될 때만 호출된다
+  const registerCardRef = useCallback((idx: number, el: HTMLDivElement | null) => {
+    if (el) cardRefs.current[idx] = el;
+    else delete cardRefs.current[idx];
+  }, []);
   const fetchingRef = useRef(false);
   const lastReqRef = useRef(0);
   const loadingTargetRef = useRef(false);
@@ -252,8 +259,6 @@ const AuditionDetailPage: React.FC = () => {
         raf = 0;
         const doc = document.documentElement;
         const sTop = window.scrollY || doc.scrollTop;
-        const max = Math.max(1, doc.scrollHeight - doc.clientHeight);
-        setScrollPct(sTop / max);
 
         if (
           !fetchingRef.current &&
@@ -263,17 +268,25 @@ const AuditionDetailPage: React.FC = () => {
           fetchPage(pageNum + 1, false);
         }
 
-        const probe = sTop + STICKY_OFFSET + 20;
+        // 현재 위치: 카드 top 은 idx 순으로 단조 증가 → 이진 탐색(매 프레임 전체 카드 측정 X).
+        // 값이 바뀔 때만 setState 되므로 스크롤 중 불필요한 리렌더가 없다.
+        const probe = STICKY_OFFSET + 20; // viewport 기준
+        let lo = 1;
+        let hi = contentLenRef.current;
         let cur = 1;
-        const keys = Object.keys(cardRefs.current)
-          .map((k) => Number(k))
-          .sort((a, b) => a - b);
-        for (const k of keys) {
-          const ref = cardRefs.current[k];
-          if (!ref) continue;
-          const top = ref.getBoundingClientRect().top + window.scrollY;
-          if (top <= probe) cur = k;
-          else break;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const ref = cardRefs.current[mid];
+          if (!ref) {
+            hi = mid - 1;
+            continue;
+          }
+          if (ref.getBoundingClientRect().top <= probe) {
+            cur = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
         }
         setCurrentIdx(cur);
       });
@@ -290,7 +303,8 @@ const AuditionDetailPage: React.FC = () => {
     setContent((prev) => prev.map((p) => (p.id === appId ? { ...p, ...patch } : p)));
   };
 
-  const setScrap = async (a: AuditionProfileType, next: boolean) => {
+  // 카드 콜백은 상태 setter 만 쓰므로 안정 참조로 둔다 → ApplicantCard memo 가 동작
+  const setScrap = useCallback(async (a: AuditionProfileType, next: boolean) => {
     try {
       const status = next
         ? await scrapApplicant({ applicationId: a.id, auditionId: a.auditionId })
@@ -305,10 +319,13 @@ const AuditionDetailPage: React.FC = () => {
     } catch (e) {
       console.error(e);
     }
-  };
-  const toggleScrap = (a: AuditionProfileType) => setScrap(a, !a.isScrap);
+  }, []);
+  const toggleScrap = useCallback(
+    (a: AuditionProfileType) => setScrap(a, !a.isScrap),
+    [setScrap],
+  );
 
-  const setLikeState = async (a: AuditionProfileType, next: boolean) => {
+  const setLikeState = useCallback(async (a: AuditionProfileType, next: boolean) => {
     try {
       const status = next
         ? await likeApplicant({ applicationId: a.id, auditionId: a.auditionId })
@@ -323,8 +340,11 @@ const AuditionDetailPage: React.FC = () => {
     } catch (e) {
       console.error(e);
     }
-  };
-  const toggleLike = (a: AuditionProfileType) => setLikeState(a, !a.isLiked);
+  }, []);
+  const toggleLike = useCallback(
+    (a: AuditionProfileType) => setLikeState(a, !a.isLiked),
+    [setLikeState],
+  );
 
   const bookmarkCurrent = () => {
     const target = content[currentIdx - 1];
@@ -765,37 +785,37 @@ const AuditionDetailPage: React.FC = () => {
                 paddingBottom: 16,
               }}
             >
-              {content.map((a, i) => {
-                const idx = i + 1;
-                return (
-                  <div
-                    key={a.id}
-                    ref={(el) => {
-                      if (el) cardRefs.current[idx] = el;
-                    }}
-                    style={{ scrollMarginTop: STICKY_OFFSET }}
-                  >
-                    <ApplicantCard
-                      applicant={a}
-                      idx={idx}
-                      onClick={() => setSelected(a)}
-                      onScrap={() => toggleScrap(a)}
-                      onLike={() => toggleLike(a)}
-                    />
-                  </div>
-                );
-              })}
+              {content.map((a, i) => (
+                <ApplicantCard
+                  key={a.id}
+                  applicant={a}
+                  idx={i + 1}
+                  registerRef={registerCardRef}
+                  onOpen={setSelected}
+                  onScrap={toggleScrap}
+                  onLike={toggleLike}
+                />
+              ))}
             </div>
-            {loading && (
-              <div style={{ display: "flex", justifyContent: "center", padding: 40, color: "var(--admin-ink-3)", fontSize: 13 }}>
-                불러오는 중…
-              </div>
-            )}
-            {!loading && pageNum + 1 >= totalPages && content.length > 0 && (
-              <div style={{ display: "flex", justifyContent: "center", padding: 40, color: "var(--admin-ink-3)", fontSize: 13 }}>
-                {posFilter === "all"
-                  ? `마지막 지원자입니다 · 총 ${nfmt(totalElements)}명`
-                  : `${POSITIONS.find((p) => p.id === posFilter)?.label} ${nfmt(totalElements)}명`}
+            {/* 하단 상태줄 — 로딩/마지막/다음 페이지 대기 모두 같은 높이로 자리를 유지(튐 방지) */}
+            {(loading || content.length > 0) && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  height: 96,
+                  color: "var(--admin-ink-3)",
+                  fontSize: 13,
+                }}
+              >
+                {loading
+                  ? "불러오는 중…"
+                  : pageNum + 1 >= totalPages
+                    ? posFilter === "all"
+                      ? `마지막 지원자입니다 · 총 ${nfmt(totalElements)}명`
+                      : `${POSITIONS.find((p) => p.id === posFilter)?.label} ${nfmt(totalElements)}명`
+                    : ""}
               </div>
             )}
             {!loading && content.length === 0 && (
@@ -814,7 +834,6 @@ const AuditionDetailPage: React.FC = () => {
           scrapCount={scrapList.length}
           likeCount={likeList.length}
           list={railList}
-          scrollPct={scrollPct}
           currentIdx={currentIdx}
           total={totalElements}
           onBookmarkCurrent={bookmarkCurrent}
@@ -859,12 +878,24 @@ const AuditionDetailPage: React.FC = () => {
 interface ApplicantCardProps {
   applicant: AuditionProfileType;
   idx: number;
-  onClick: () => void;
-  onScrap: () => void;
-  onLike: () => void;
+  registerRef: (idx: number, el: HTMLDivElement | null) => void;
+  onOpen: (a: AuditionProfileType) => void;
+  onScrap: (a: AuditionProfileType) => void;
+  onLike: (a: AuditionProfileType) => void;
 }
 
-const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, onScrap, onLike }) => {
+// memo: 스크롤 위치(#현재 위치) 변경·페이지 추가 로드 시 기존 카드 수백 개가 다시 그려지지 않게
+const ApplicantCard = React.memo(function ApplicantCard({
+  applicant,
+  idx,
+  registerRef,
+  onOpen,
+  onScrap,
+  onLike,
+}: ApplicantCardProps) {
+  const onClick = () => onOpen(applicant);
+  const statsText = `${applicant.height}cm · ${applicant.weight}kg · ${applicant.ageOrYear}년생`;
+  const metaText = `${countryNameKo(applicant.nation)} · ${applicant.gender}`;
   const photo = applicant.images?.[0]?.imageKey;
   // 합격(분홍) > 북마크(노랑) 우선순위로 카드 톤 결정
   const tint = applicant.isLiked
@@ -873,6 +904,10 @@ const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, 
     ? { bg: "#faf7ee", border: "#ebd9a0", hoverBorder: "#d8c075" }
     : { bg: "#fff", border: "var(--admin-border)", hoverBorder: "#d0d0d8" };
   return (
+    <div
+      ref={(el) => registerRef(idx, el)}
+      style={{ scrollMarginTop: STICKY_OFFSET }}
+    >
     <div
       onClick={onClick}
       role="button"
@@ -913,6 +948,8 @@ const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, 
               src={cdnImage(photo, { width: 400 })}
               onError={cdnImgError(photo)}
               alt={applicant.name}
+              loading="lazy"
+              decoding="async"
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           ) : (
@@ -996,7 +1033,7 @@ const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, 
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onScrap();
+              onScrap(applicant);
             }}
             title="북마크"
             style={{
@@ -1016,7 +1053,7 @@ const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, 
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onLike();
+              onLike(applicant);
             }}
             title={applicant.isLiked ? "합격 해제" : "합격 처리"}
             style={{
@@ -1071,42 +1108,65 @@ const ApplicantCard: React.FC<ApplicantCardProps> = ({ applicant, idx, onClick, 
             </span>
           )}
         </div>
-        <div style={{ fontSize: 11, color: "var(--admin-ink-3)" }}>
-          {countryNameKo(applicant.nation)} · {applicant.gender}
+        {/* 한 줄 고정(nowrap+ellipsis) — 카드 폭이 좁아도 줄바꿈으로 카드 높이가 달라지지 않게 */}
+        <div
+          title={metaText}
+          style={{
+            fontSize: 11,
+            color: "var(--admin-ink-3)",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {metaText}
         </div>
         <div
+          title={statsText}
           style={{
             fontSize: 11,
             fontWeight: 600,
             color: "var(--admin-ink-2)",
             fontVariantNumeric: "tabular-nums",
             marginTop: 2,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
           }}
         >
-          {applicant.height}cm · {applicant.weight}kg · {applicant.ageOrYear}년생
+          {statsText}
         </div>
-        {applicant.instagramId && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              fontSize: 11,
-              color: "var(--admin-blue)",
-              fontWeight: 600,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              window.open(`https://www.instagram.com/${applicant.instagramId}`, "_blank");
-            }}
-          >
-            <AdminIcon name="instagram" size={12} /> Instagram
-          </div>
-        )}
+        {/* Instagram 줄은 없어도 빈 자리를 유지 → 모든 카드 높이 동일(행마다 들쭉날쭉 방지) */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            height: 16,
+            fontSize: 11,
+            color: "var(--admin-blue)",
+            fontWeight: 600,
+          }}
+          onClick={
+            applicant.instagramId
+              ? (e) => {
+                  e.stopPropagation();
+                  window.open(`https://www.instagram.com/${applicant.instagramId}`, "_blank");
+                }
+              : undefined
+          }
+        >
+          {applicant.instagramId && (
+            <>
+              <AdminIcon name="instagram" size={12} /> Instagram
+            </>
+          )}
+        </div>
       </div>
     </div>
+    </div>
   );
-};
+});
 
 interface BookmarkRailProps {
   isMobile: boolean;
@@ -1115,7 +1175,6 @@ interface BookmarkRailProps {
   scrapCount: number;
   likeCount: number;
   list: AuditionProfileType[];
-  scrollPct: number;
   currentIdx: number;
   total: number;
   onBookmarkCurrent: () => void;
@@ -1136,7 +1195,6 @@ const BookmarkRail: React.FC<BookmarkRailProps> = ({
   scrapCount,
   likeCount,
   list,
-  scrollPct,
   currentIdx,
   total,
   onBookmarkCurrent,

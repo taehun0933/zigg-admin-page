@@ -9,6 +9,7 @@ import PageShell, {
 } from "@/components/admin/PageShell";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import AdminIcon from "@/components/admin/AdminIcon";
+import BudgetAlertCard from "@/components/admin/BudgetAlertCard";
 import { Pagination, useMediaQuery } from "@mui/material";
 import {
   createFinanceTransaction,
@@ -195,6 +196,9 @@ const FinancePage: React.FC = () => {
             }
           />
         </div>
+
+        {/* AWS 비용 알림 (AWS Budgets 한도·알림 간격·수신 메일) */}
+        <BudgetAlertCard />
 
         {/* (B) 필터 탭 + 건수 */}
         <div

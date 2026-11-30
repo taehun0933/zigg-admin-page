@@ -35,3 +35,78 @@ export async function fetchStatsTimeseries(
     return [];
   }
 }
+
+/** 오늘(KST) 지표 — GET /stats/today */
+export interface TodayStats {
+  date: string;
+  newUsers: number;
+  activeUsers: number;
+  reels: number;
+  challengeReels: number;
+  reelViews: number;
+  reelViewers: number;
+  posts: number;
+  comments: number;
+  applications: number;
+  chatMessages: number;
+  paidPurchases: number;
+  revenueUsd: number;
+  unpricedPurchases: number;
+  ongoingAuditions: number;
+  ongoingChallenges: number;
+}
+
+export interface DailyRevenue {
+  date: string;
+  purchases: number;
+  revenueUsd: number;
+  unpricedPurchases: number;
+  iosPurchases: number;
+  androidPurchases: number;
+  unknownPlatformPurchases: number;
+}
+
+export interface MonthlyRevenue {
+  month: string; // yyyy-MM
+  purchases: number;
+  revenueUsd: number;
+  unpricedPurchases: number;
+}
+
+/** 실패 시 null (대시보드 카드는 "—" 표시) */
+export async function fetchTodayStats(): Promise<TodayStats | null> {
+  try {
+    const res = await apiClient.get<TodayStats>("/stats/today");
+    if (!res.data || typeof res.data !== "object") return null;
+    return res.data;
+  } catch (e) {
+    handleApiError(e);
+    return null;
+  }
+}
+
+/** from/to: yyyy-MM-dd (생략 시 서버 기본 = KST 오늘까지 최근 30일). 실패 시 null */
+export async function fetchDailyRevenue(from?: string, to?: string): Promise<DailyRevenue[] | null> {
+  try {
+    const res = await apiClient.get<DailyRevenue[]>("/stats/revenue/daily", {
+      params: { from, to },
+    });
+    return Array.isArray(res.data) ? res.data : null;
+  } catch (e) {
+    handleApiError(e);
+    return null;
+  }
+}
+
+/** months: 1~36. 실패 시 null */
+export async function fetchMonthlyRevenue(months = 12): Promise<MonthlyRevenue[] | null> {
+  try {
+    const res = await apiClient.get<MonthlyRevenue[]>("/stats/revenue/monthly", {
+      params: { months },
+    });
+    return Array.isArray(res.data) ? res.data : null;
+  } catch (e) {
+    handleApiError(e);
+    return null;
+  }
+}

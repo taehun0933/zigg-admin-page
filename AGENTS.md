@@ -27,6 +27,9 @@ Next.js 15 (App Router) + 인라인 스타일/CSS Module. 배포 = `main` → Ve
 - 로그인 화면: 랜딩페이지(`achoom-zigg-landing-page`) 히어로 톤 — 사진벽 + 보라 그라데이션 + 글래스 카드. 반드시 `src/components/auth/AuthShell.tsx` + `auth.module.css` 를 재사용하고 새 로그인 화면을 따로 디자인하지 않는다.
 - 아이콘은 기존 `AdminIcon`/SVG 사용. 텍스트 문자(`‹ ✓`)로 아이콘 그리지 말 것.
 
+- 로딩·리로딩 때 화면이 튀면 안 된다: 내용이 바뀌는 패널·탭은 고정 `height` + 안쪽 스크롤, 있을 수도 없을 수도 있는 줄은 빈 자리 유지(긴 줄은 ellipsis + `title`), 로딩·빈 상태도 실제 내용과 같은 높이.
+- 긴 목록(무한스크롤): 기존 항목 재마운트·전체 리렌더 금지(안정 `key`, 카드 `memo` + `useCallback`), 스크롤 핸들러에서 매 프레임 `setState` 금지(값이 바뀔 때만), 카드 높이 통일, 썸네일 고정 비율 + `loading="lazy"`.
+
 ## 3. 로그인 구조 (바꾸지 말 것)
 
 | 경로 | 대상 | 방식 |

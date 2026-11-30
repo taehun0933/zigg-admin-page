@@ -1,13 +1,39 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import GridLayout, { useContainerWidth } from "react-grid-layout";
+import type { Layout, LayoutItem } from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary } from "@/components/admin/PageShell";
 import AdminIcon from "@/components/admin/AdminIcon";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
+import { useIsMobile } from "@/components/admin/useIsMobile";
 import { useUnansweredInquiryCount } from "@/components/admin/useUnansweredInquiryCount";
-import { fetchStatsOverview, fetchStatsTimeseries, PlatformStats } from "@/apis/stats";
+import { usePendingTrainerCount } from "@/components/admin/usePendingTrainerCount";
+import { usePendingLectureCount } from "@/components/admin/usePendingLectureCount";
+import {
+  DailyRevenue,
+  fetchDailyRevenue,
+  fetchMonthlyRevenue,
+  fetchStatsOverview,
+  fetchStatsTimeseries,
+  fetchTodayStats,
+  MonthlyRevenue,
+  PlatformStats,
+  TodayStats,
+} from "@/apis/stats";
 import { countryNameKo } from "@/utils/countryName";
 
 const RANGE_OPTIONS = [
@@ -18,6 +44,82 @@ const RANGE_OPTIONS = [
 ] as const;
 const DEFAULT_RANGE_DAYS = 60;
 
+/* ───────────────────────── 그리드 레이아웃 ───────────────────────── */
+
+const LAYOUT_KEY = "zigg-admin-dashboard-layout-v1";
+const GRID_COLS = 12;
+const ROW_H = 54;
+const GAP = 14;
+
+type CardId =
+  | "kpi-users"
+  | "kpi-signup"
+  | "kpi-auditions"
+  | "kpi-applications"
+  | "today"
+  | "revenue"
+  | "pending"
+  | "growth"
+  | "countries";
+
+const DEFAULT_LAYOUT: LayoutItem[] = [
+  { i: "kpi-users", x: 0, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: "kpi-signup", x: 3, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: "kpi-auditions", x: 6, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: "kpi-applications", x: 9, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
+  { i: "today", x: 0, y: 2, w: 12, h: 4, minW: 4, minH: 3 },
+  { i: "revenue", x: 0, y: 6, w: 8, h: 7, minW: 4, minH: 5 },
+  { i: "pending", x: 8, y: 6, w: 4, h: 7, minW: 3, minH: 4 },
+  { i: "growth", x: 0, y: 13, w: 8, h: 6, minW: 4, minH: 4 },
+  { i: "countries", x: 8, y: 13, w: 4, h: 6, minW: 3, minH: 4 },
+];
+const CARD_ORDER = DEFAULT_LAYOUT.map((l) => l.i as CardId);
+
+/** h(칸) → px. 모바일 1열 쌓기에서도 같은 높이를 쓴다. */
+const rowsToPx = (h: number) => h * ROW_H + (h - 1) * GAP;
+
+/** 저장된 레이아웃을 기본값과 병합 — 새 카드는 기본 위치, 사라진 카드는 제거, min 제약은 항상 기본값. */
+function loadLayout(): LayoutItem[] {
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return DEFAULT_LAYOUT;
+    const saved = JSON.parse(raw) as Partial<LayoutItem>[];
+    if (!Array.isArray(saved)) return DEFAULT_LAYOUT;
+    return DEFAULT_LAYOUT.map((def) => {
+      const s = saved.find((x) => x && x.i === def.i);
+      if (!s || ![s.x, s.y, s.w, s.h].every((n) => typeof n === "number" && Number.isFinite(n))) return def;
+      return {
+        ...def,
+        x: Math.max(0, Math.min(GRID_COLS - 1, s.x as number)),
+        y: Math.max(0, s.y as number),
+        w: Math.max(def.minW ?? 1, Math.min(GRID_COLS, s.w as number)),
+        h: Math.max(def.minH ?? 1, s.h as number),
+      };
+    });
+  } catch {
+    return DEFAULT_LAYOUT;
+  }
+}
+
+function saveLayout(layout: Layout) {
+  try {
+    const slim = layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }));
+    window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(slim));
+  } catch {
+    /* 저장 실패해도 화면은 정상 */
+  }
+}
+
+function clearLayout() {
+  try {
+    window.localStorage.removeItem(LAYOUT_KEY);
+  } catch {
+    /* noop */
+  }
+}
+
+/* ───────────────────────── 유틸 ───────────────────────── */
+
 function toIsoDate(d: Date): string {
   return d.toISOString().split("T")[0];
 }
@@ -26,9 +128,109 @@ function nfmt(n: number) {
   return n.toLocaleString("ko-KR");
 }
 
+function usd(n: number) {
+  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** KST 기준 yyyy-MM */
+function kstMonth(): string {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
+}
+
+/** SVG(recharts) 속성엔 CSS var() 가 안 먹으므로 토큰 실제 값을 읽어 쓴다. */
+function useAdminTokens() {
+  const [t, setT] = useState({ blue: "", good: "", ink2: "", ink3: "", border: "" });
+  useEffect(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const g = (k: string) => cs.getPropertyValue(k).trim();
+    setT({
+      blue: g("--admin-blue"),
+      good: g("--admin-good"),
+      ink2: g("--admin-ink-2"),
+      ink3: g("--admin-ink-3"),
+      border: g("--admin-border"),
+    });
+  }, []);
+  return t;
+}
+
+/** 요소 크기 측정 (차트를 카드 크기에 맞추기 위함) */
+function useElementSize<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      setSize((prev) =>
+        Math.round(prev.width) === Math.round(r.width) && Math.round(prev.height) === Math.round(r.height)
+          ? prev
+          : { width: r.width, height: r.height },
+      );
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/* ───────────────────────── 공통 카드 ───────────────────────── */
+
+const cardFill: React.CSSProperties = {
+  ...adminCardStyle,
+  height: "100%",
+  width: "100%",
+  display: "flex",
+  flexDirection: "column",
+  minHeight: 0,
+  overflow: "hidden",
+};
+
+const CardHeader: React.FC<{ title: string; sub?: React.ReactNode; right?: React.ReactNode }> = ({
+  title,
+  sub,
+  right,
+}) => (
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: 10,
+      flexWrap: "wrap",
+      marginBottom: 12,
+      flexShrink: 0,
+    }}
+  >
+    <div style={{ minWidth: 0, flex: "1 1 160px" }}>
+      <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>{title}</h3>
+      <p
+        title={typeof sub === "string" ? sub : undefined}
+        style={{
+          fontSize: 12,
+          color: "var(--admin-ink-3)",
+          margin: "4px 0 0",
+          minHeight: 16,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {sub}
+      </p>
+    </div>
+    {right}
+  </div>
+);
+
+/* ───────────────────────── KPI 카드 ───────────────────────── */
+
 interface KpiCardProps {
   label: string;
-  value: number;
+  value: number | null;
   delta?: number;
   trendLabel?: string;
   tone?: "blue" | "good" | "warn";
@@ -37,328 +239,892 @@ interface KpiCardProps {
 const TONE = {
   blue: { tint: "var(--admin-blue-tint)", fg: "var(--admin-blue)" },
   good: { tint: "var(--admin-good-tint)", fg: "var(--admin-good)" },
-  warn: { tint: "var(--admin-warn-tint)", fg: "#cc7a00" },
+  warn: { tint: "var(--admin-warn-tint)", fg: "var(--admin-warn)" },
 } as const;
 
 const KpiCard: React.FC<KpiCardProps> = ({ label, value, delta, trendLabel, tone = "blue" }) => {
   const t = TONE[tone];
   const deltaSign = typeof delta === "number" ? (delta >= 0 ? "+" : "") : "";
   return (
-    <div
-      style={{
-        ...adminCardStyle,
-        padding: 20,
-        display: "flex",
-        flexDirection: "column",
-        gap: 14,
-        minHeight: 138,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+    <div style={{ ...cardFill, padding: 18, gap: 8, containerType: "size" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <span style={{ fontSize: 13, color: "var(--admin-ink-2)", fontWeight: 500 }}>{label}</span>
-        {typeof delta === "number" && (
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: "3px 8px",
-              borderRadius: 999,
-              background: t.tint,
-              color: t.fg,
-            }}
-          >
-            {deltaSign}
-            {nfmt(delta)}
-          </span>
-        )}
-      </div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-        <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: -0.8, lineHeight: 1 }}>
-          {nfmt(value)}
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: "3px 8px",
+            borderRadius: 999,
+            background: typeof delta === "number" ? t.tint : "transparent",
+            color: t.fg,
+            minHeight: 20,
+            visibility: typeof delta === "number" ? "visible" : "hidden",
+          }}
+        >
+          {deltaSign}
+          {typeof delta === "number" ? nfmt(delta) : "0"}
         </span>
       </div>
-      {trendLabel && (
-        <div style={{ fontSize: 12, color: "var(--admin-ink-3)", marginTop: -4 }}>{trendLabel}</div>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center" }}>
+        <span
+          style={{
+            fontSize: "clamp(24px, min(30cqh, 16cqw), 72px)",
+            fontWeight: 700,
+            letterSpacing: -0.8,
+            lineHeight: 1,
+            fontVariantNumeric: "tabular-nums",
+            color: value == null ? "var(--admin-ink-3)" : "var(--admin-ink)",
+          }}
+        >
+          {value == null ? "—" : nfmt(value)}
+        </span>
+      </div>
+      <div style={{ fontSize: 12, color: "var(--admin-ink-3)", minHeight: 16 }}>{trendLabel}</div>
+    </div>
+  );
+};
+
+/* ───────────────────────── 오늘 지표 ───────────────────────── */
+
+interface TodayTile {
+  key: keyof TodayStats;
+  label: string;
+  note?: string;
+  format?: (n: number) => string;
+  sub?: (t: TodayStats) => string;
+}
+
+const TODAY_TILES: TodayTile[] = [
+  { key: "newUsers", label: "신규 가입" },
+  { key: "activeUsers", label: "활동 유저", note: "추정" },
+  { key: "reels", label: "릴스 업로드" },
+  { key: "challengeReels", label: "챌린지 릴스" },
+  { key: "reelViews", label: "릴스 조회수" },
+  { key: "reelViewers", label: "릴스 시청자" },
+  { key: "posts", label: "게시글" },
+  { key: "comments", label: "댓글" },
+  { key: "applications", label: "오디션 지원" },
+  { key: "chatMessages", label: "채팅 메시지" },
+  {
+    key: "paidPurchases",
+    label: "결제 건수",
+    sub: (t) => (t.unpricedPurchases > 0 ? `가격 미설정 ${nfmt(t.unpricedPurchases)}건` : ""),
+  },
+  { key: "revenueUsd", label: "추정 매출", format: usd },
+  { key: "ongoingAuditions", label: "진행중 오디션" },
+  { key: "ongoingChallenges", label: "진행중 챌린지" },
+];
+
+const TodayCard: React.FC<{ today: TodayStats | null; loading: boolean }> = ({ today, loading }) => (
+  <div style={{ ...cardFill, padding: 20 }}>
+    <CardHeader
+      title="오늘 지표"
+      sub={
+        today
+          ? `${today.date} (KST) 0시부터 지금까지`
+          : loading
+          ? "불러오는 중…"
+          : "지표를 불러오지 못했어요 — 값은 — 로 표시됩니다"
+      }
+    />
+    <div
+      style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: "auto",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))",
+        gridAutoRows: "minmax(80px, 1fr)",
+        gap: 10,
+      }}
+    >
+      {TODAY_TILES.map((tile) => {
+        const raw = today ? (today[tile.key] as number) : null;
+        const text = raw == null || typeof raw !== "number" ? "—" : (tile.format ?? nfmt)(raw);
+        const sub = today && tile.sub ? tile.sub(today) : "";
+        return (
+          <div
+            key={tile.key}
+            style={{
+              containerType: "size",
+              background: "var(--admin-bg)",
+              border: "1px solid var(--admin-border)",
+              borderRadius: 10,
+              padding: "10px 12px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 4,
+              minWidth: 0,
+              minHeight: 0,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 12,
+                color: "var(--admin-ink-2)",
+                fontWeight: 500,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {tile.label}
+              {tile.note && (
+                <span style={{ fontSize: 10, color: "var(--admin-ink-3)", marginLeft: 4 }}>({tile.note})</span>
+              )}
+            </span>
+            <span
+              style={{
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                fontSize: "clamp(18px, min(30cqh, 17cqw), 48px)",
+                fontWeight: 700,
+                letterSpacing: -0.5,
+                lineHeight: 1,
+                fontVariantNumeric: "tabular-nums",
+                color: text === "—" ? "var(--admin-ink-3)" : "var(--admin-ink)",
+                minHeight: 0,
+              }}
+            >
+              {text}
+            </span>
+            <span
+              title={sub}
+              style={{
+                fontSize: 10.5,
+                color: "var(--admin-warn)",
+                height: 13,
+                lineHeight: "13px",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {sub}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+);
+
+/* ───────────────────────── 매출 차트 ───────────────────────── */
+
+type RevenueTab = "daily" | "monthly";
+
+interface RevenuePoint {
+  label: string;
+  full: string;
+  revenueUsd: number;
+  purchases: number;
+  unpricedPurchases: number;
+  ios?: number;
+  android?: number;
+  unknown?: number;
+}
+
+const RevenueTooltip: React.FC<{ active?: boolean; payload?: { payload: RevenuePoint }[] }> = ({
+  active,
+  payload,
+}) => {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload;
+  return (
+    <div
+      style={{
+        background: "var(--admin-ink)",
+        color: "var(--admin-card)",
+        padding: "8px 10px",
+        borderRadius: 8,
+        fontSize: 11,
+        lineHeight: 1.6,
+        minWidth: 150,
+      }}
+    >
+      <div style={{ opacity: 0.65, marginBottom: 2 }}>{p.full}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+        <span>추정 매출</span>
+        <strong style={{ fontVariantNumeric: "tabular-nums" }}>{usd(p.revenueUsd)}</strong>
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+        <span>결제 건수</span>
+        <strong style={{ fontVariantNumeric: "tabular-nums" }}>{nfmt(p.purchases)}건</strong>
+      </div>
+      {p.ios != null && (
+        <div style={{ opacity: 0.75 }}>
+          iOS {nfmt(p.ios)} · Android {nfmt(p.android ?? 0)}
+          {(p.unknown ?? 0) > 0 ? ` · 미상 ${nfmt(p.unknown ?? 0)}` : ""}
+        </div>
+      )}
+      {p.unpricedPurchases > 0 && (
+        <div style={{ opacity: 0.75 }}>가격 미설정 {nfmt(p.unpricedPurchases)}건 (매출 제외)</div>
       )}
     </div>
   );
 };
 
-interface QuickActionProps {
-  label: string;
-  desc: string;
-  icon: string;
-  tint: string;
-  onClick: () => void;
-  badge?: number;
-}
+const RevenueCard: React.FC<{
+  daily: DailyRevenue[] | null;
+  monthly: MonthlyRevenue[] | null;
+  loading: boolean;
+}> = ({ daily, monthly, loading }) => {
+  const [tab, setTab] = useState<RevenueTab>("daily");
+  const tokens = useAdminTokens();
 
-const QuickAction: React.FC<QuickActionProps> = ({ label, desc, icon, tint, onClick, badge }) => (
-  <button
-    onClick={onClick}
-    style={{
-      textAlign: "left",
-      ...adminCardStyle,
-      padding: 18,
-      display: "flex",
-      alignItems: "flex-start",
-      gap: 14,
-      transition: "border-color .15s, box-shadow .15s",
-    }}
-    onMouseEnter={(e) => {
-      e.currentTarget.style.borderColor = "#d0d0d8";
-      e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,.04)";
-    }}
-    onMouseLeave={(e) => {
-      e.currentTarget.style.borderColor = "var(--admin-border)";
-      e.currentTarget.style.boxShadow = "none";
-    }}
-  >
-    <div
-      style={{
-        position: "relative",
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        background: tint,
-        display: "grid",
-        placeItems: "center",
-        flexShrink: 0,
-      }}
-    >
-      <AdminIcon name={icon} size={20} />
-      {typeof badge === "number" && badge > 0 && (
-        <span
-          title={`미응답 ${badge}건`}
+  const points: RevenuePoint[] | null = useMemo(() => {
+    if (tab === "daily") {
+      if (!daily) return null;
+      return daily.map((d) => ({
+        label: d.date.slice(5),
+        full: d.date,
+        revenueUsd: d.revenueUsd,
+        purchases: d.purchases,
+        unpricedPurchases: d.unpricedPurchases,
+        ios: d.iosPurchases,
+        android: d.androidPurchases,
+        unknown: d.unknownPlatformPurchases,
+      }));
+    }
+    if (!monthly) return null;
+    return monthly.map((m) => ({
+      label: m.month.slice(2).replace("-", "."),
+      full: m.month,
+      revenueUsd: m.revenueUsd,
+      purchases: m.purchases,
+      unpricedPurchases: m.unpricedPurchases,
+    }));
+  }, [tab, daily, monthly]);
+
+  const thisMonth = useMemo(() => {
+    const ym = kstMonth();
+    if (monthly) {
+      const m = monthly.find((x) => x.month === ym);
+      return m
+        ? { revenue: m.revenueUsd, purchases: m.purchases, unpriced: m.unpricedPurchases }
+        : { revenue: 0, purchases: 0, unpriced: 0 };
+    }
+    return null;
+  }, [monthly]);
+
+  const hasData = !!points && points.length > 0;
+
+  const summaryNum: React.CSSProperties = {
+    fontSize: "clamp(18px, 3.2cqw, 30px)",
+    fontWeight: 700,
+    letterSpacing: -0.5,
+    lineHeight: 1.1,
+    fontVariantNumeric: "tabular-nums",
+  };
+
+  return (
+    <div style={{ ...cardFill, padding: 20, containerType: "inline-size" }}>
+      <CardHeader
+        title="매출"
+        sub="추정 매출 (스토어 가격 × 결제 건수, 수수료·환불 미반영) · USD"
+        right={
+          <div
+            role="tablist"
+            style={{
+              display: "inline-flex",
+              padding: 3,
+              borderRadius: 10,
+              background: "var(--admin-bg)",
+              border: "1px solid var(--admin-border)",
+              flexShrink: 0,
+            }}
+          >
+            {(
+              [
+                { key: "daily", label: "일별" },
+                { key: "monthly", label: "월별" },
+              ] as const
+            ).map((t) => {
+              const on = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setTab(t.key)}
+                  style={{
+                    height: 28,
+                    padding: "0 14px",
+                    borderRadius: 8,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    background: on ? "var(--admin-card)" : "transparent",
+                    color: on ? "var(--admin-ink)" : "var(--admin-ink-3)",
+                    boxShadow: on ? "0 1px 2px rgba(0,0,0,.06)" : "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
+
+      <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12, flexShrink: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>이번 달 추정 매출</span>
+          <span style={{ ...summaryNum, color: thisMonth ? "var(--admin-ink)" : "var(--admin-ink-3)" }}>
+            {thisMonth ? usd(thisMonth.revenue) : "—"}
+          </span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>이번 달 결제 건수</span>
+          <span style={{ ...summaryNum, color: thisMonth ? "var(--admin-ink)" : "var(--admin-ink-3)" }}>
+            {thisMonth ? `${nfmt(thisMonth.purchases)}건` : "—"}
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-end", minWidth: 0, flex: "1 1 140px" }}>
+          <span
+            title={thisMonth && thisMonth.unpriced > 0 ? `가격 미설정 결제 ${thisMonth.unpriced}건은 매출에서 빠졌어요` : ""}
+            style={{
+              fontSize: 11.5,
+              color: "var(--admin-warn)",
+              height: 16,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {thisMonth && thisMonth.unpriced > 0 ? `가격 미설정 ${nfmt(thisMonth.unpriced)}건 제외` : ""}
+          </span>
+        </div>
+      </div>
+
+      {/* 차트 영역: 카드 남은 높이를 그대로 차지 → 탭 전환·로딩·빈 상태에도 크기 고정 */}
+      <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+        {hasData && tokens.blue ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={points!} margin={{ top: 6, right: 4, left: -8, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke={tokens.border} strokeDasharray="3 4" />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 10, fill: tokens.ink3 }}
+                tickLine={false}
+                axisLine={{ stroke: tokens.border }}
+                interval="preserveStartEnd"
+                minTickGap={12}
+              />
+              <YAxis
+                tick={{ fontSize: 10, fill: tokens.ink3 }}
+                tickLine={false}
+                axisLine={false}
+                width={52}
+                tickFormatter={(v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
+              />
+              <Tooltip
+                content={<RevenueTooltip />}
+                cursor={{ fill: tokens.border, opacity: 0.5 }}
+              />
+              <Bar dataKey="revenueUsd" fill={tokens.blue} radius={[4, 4, 0, 0]} maxBarSize={36} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "grid",
+              placeItems: "center",
+              fontSize: 13,
+              color: "var(--admin-ink-3)",
+            }}
+          >
+            {loading ? "불러오는 중…" : points ? "표시할 매출이 없어요." : "매출 데이터를 불러오지 못했어요 (—)"}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ───────────────────────── 처리 대기 ───────────────────────── */
+
+const PendingCard: React.FC<{
+  items: { label: string; desc: string; icon: string; tint: string; count: number; path: string }[];
+  onGo: (path: string) => void;
+}> = ({ items, onGo }) => (
+  <div style={{ ...cardFill, padding: 20 }}>
+    <CardHeader title="처리 대기" sub="응답·승인이 필요한 항목" />
+    <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+      {items.map((it) => (
+        <button
+          key={it.path}
+          onClick={() => onGo(it.path)}
           style={{
-            position: "absolute",
-            top: -6,
-            right: -6,
-            minWidth: 18,
-            height: 18,
-            padding: "0 5px",
-            borderRadius: 999,
-            background: "#ff453a",
-            color: "#fff",
-            fontSize: 10,
-            fontWeight: 700,
-            display: "grid",
-            placeItems: "center",
-            border: "1.5px solid #fff",
-            fontVariantNumeric: "tabular-nums",
-            lineHeight: 1,
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            height: 60,
+            flexShrink: 0,
+            padding: "0 12px",
+            borderRadius: 10,
+            border: "1px solid var(--admin-border)",
+            background: "var(--admin-card)",
+            textAlign: "left",
+            cursor: "pointer",
           }}
         >
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
+          <span
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: it.tint,
+              display: "grid",
+              placeItems: "center",
+              flexShrink: 0,
+            }}
+          >
+            <AdminIcon name={it.icon} size={18} />
+          </span>
+          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{it.label}</span>
+            <span
+              style={{
+                fontSize: 11.5,
+                color: "var(--admin-ink-3)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {it.desc}
+            </span>
+          </span>
+          <span
+            style={{
+              minWidth: 32,
+              height: 24,
+              padding: "0 8px",
+              borderRadius: 999,
+              display: "grid",
+              placeItems: "center",
+              fontSize: 12,
+              fontWeight: 700,
+              fontVariantNumeric: "tabular-nums",
+              background: it.count > 0 ? "var(--admin-red-tint)" : "var(--admin-bg)",
+              color: it.count > 0 ? "var(--admin-red-ink)" : "var(--admin-ink-3)",
+              flexShrink: 0,
+            }}
+          >
+            {it.count > 99 ? "99+" : it.count}
+          </span>
+        </button>
+      ))}
     </div>
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <span style={{ fontWeight: 600, fontSize: 14 }}>{label}</span>
-      <span style={{ fontSize: 12, color: "var(--admin-ink-3)", lineHeight: 1.4 }}>{desc}</span>
-    </div>
-  </button>
+  </div>
 );
 
-interface GrowthChartProps {
-  series: PlatformStats[];
-}
+/* ───────────────────────── 유저 증가 차트 ───────────────────────── */
 
-const GrowthChart: React.FC<GrowthChartProps> = ({ series }) => {
-  const W = 720;
-  const H = 240;
-  const P = 36;
-  const wrapRef = useRef<HTMLDivElement | null>(null);
+const GrowthChart: React.FC<{ series: PlatformStats[] }> = ({ series }) => {
+  const [wrapRef, size] = useElementSize<HTMLDivElement>();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const W = Math.max(200, size.width);
+  const H = Math.max(120, size.height);
+  const P = 36;
 
-  if (series.length < 2) {
-    return (
-      <div
-        style={{
-          height: H,
-          display: "grid",
-          placeItems: "center",
-          color: "var(--admin-ink-3)",
-          fontSize: 13,
-        }}
-      >
-        표시할 데이터가 부족합니다.
-      </div>
-    );
-  }
-
+  const empty = series.length < 2;
   const totals = series.map((s) => s.totalUsers);
   const dailies = series.map((s, i) => (i === 0 ? 0 : Math.max(0, s.totalUsers - series[i - 1].totalUsers)));
-  const maxTotal = Math.max(...totals);
-  const minTotal = Math.min(...totals);
+  const maxTotal = empty ? 1 : Math.max(...totals);
+  const minTotal = empty ? 0 : Math.min(...totals);
   const maxDaily = Math.max(1, ...dailies);
 
-  const x = (i: number) => P + (i / (series.length - 1)) * (W - P - P);
-  const yT = (v: number) =>
-    H - P - ((v - minTotal) / Math.max(1, maxTotal - minTotal)) * (H - P - P);
+  const x = (i: number) => P + (i / Math.max(1, series.length - 1)) * (W - P - P);
+  const yT = (v: number) => H - P - ((v - minTotal) / Math.max(1, maxTotal - minTotal)) * (H - P - P);
   const yD = (v: number) => H - P - (v / maxDaily) * (H - P - P);
-
-  const pathTotal = totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yT(v).toFixed(1)}`).join(" ");
-  const pathDaily = dailies.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yD(v).toFixed(1)}`).join(" ");
-  const fillTotal = `${pathTotal} L${x(series.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
-
-  const tickIdx = [0, Math.floor(series.length / 4), Math.floor(series.length / 2), Math.floor((3 * series.length) / 4), series.length - 1];
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const wrap = wrapRef.current;
-    if (!wrap) return;
+    if (!wrap || empty) return;
     const rect = wrap.getBoundingClientRect();
     const relX = ((e.clientX - rect.left) / rect.width) * W;
-    // map svg-x back to data index
-    const usable = W - P - P;
-    let idx = Math.round(((relX - P) / usable) * (series.length - 1));
+    let idx = Math.round(((relX - P) / (W - P - P)) * (series.length - 1));
     if (idx < 0) idx = 0;
     if (idx > series.length - 1) idx = series.length - 1;
-    setHoverIdx(idx);
+    if (idx !== hoverIdx) setHoverIdx(idx);
   };
-
-  const hovered = hoverIdx != null ? series[hoverIdx] : null;
-  const hoveredDaily = hoverIdx != null ? dailies[hoverIdx] : 0;
-  const hx = hoverIdx != null ? x(hoverIdx) : 0;
-  // tooltip position (in % of width for the wrapping div)
-  const tooltipLeftPct = hoverIdx != null ? (hx / W) * 100 : 0;
-  const placeRight = tooltipLeftPct < 55;
 
   return (
     <div
       ref={wrapRef}
-      style={{ position: "relative", width: "100%" }}
+      style={{ position: "relative", width: "100%", height: "100%" }}
       onMouseMove={handleMove}
       onMouseLeave={() => setHoverIdx(null)}
     >
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: "block" }}>
-        <defs>
-          <linearGradient id="zg-growth" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#007aff" stopOpacity=".18" />
-            <stop offset="100%" stopColor="#007aff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0, 0.25, 0.5, 0.75, 1].map((f, i) => (
-          <line
-            key={i}
-            x1={P}
-            x2={W - P}
-            y1={P + f * (H - P - P)}
-            y2={P + f * (H - P - P)}
-            stroke="#eef0f4"
-            strokeDasharray="3 4"
-          />
-        ))}
-        {[0, 0.25, 0.5, 0.75, 1].map((f, i) => {
-          const v = Math.round(maxTotal - f * (maxTotal - minTotal));
-          return (
-            <text key={i} x={4} y={P + f * (H - P - P) + 4} fontSize="10" fill="#a1a1aa">
-              {nfmt(v)}
-            </text>
-          );
-        })}
-        <path d={fillTotal} fill="url(#zg-growth)" />
-        <path d={pathTotal} fill="none" stroke="#007aff" strokeWidth={2} strokeLinejoin="round" />
-        <path d={pathDaily} fill="none" stroke="#2dbd6f" strokeWidth={1.8} strokeLinejoin="round" opacity={0.9} />
-        {tickIdx.map((idx, n) => {
-          const date = series[idx]?.statDate ?? "";
-          const label = date ? date.slice(5) : `Day ${idx + 1}`;
-          return (
-            <text key={n} x={x(idx)} y={H - 10} fontSize="10" fill="#a1a1aa" textAnchor="middle">
-              {label}
-            </text>
-          );
-        })}
-        {hoverIdx != null && hovered && (
-          <>
-            <line
-              x1={hx}
-              x2={hx}
-              y1={P}
-              y2={H - P}
-              stroke="#1a1a1f"
-              strokeOpacity={0.15}
-              strokeDasharray="2 3"
-            />
-            <circle cx={hx} cy={yT(hovered.totalUsers)} r={4} fill="#fff" stroke="#007aff" strokeWidth={2} />
-            <circle cx={hx} cy={yD(hoveredDaily)} r={4} fill="#fff" stroke="#2dbd6f" strokeWidth={2} />
-          </>
-        )}
-      </svg>
-
-      {hoverIdx != null && hovered && (
+      {empty || size.width === 0 ? (
         <div
           style={{
             position: "absolute",
-            top: 8,
-            [placeRight ? "left" : "right"]: `${placeRight ? tooltipLeftPct + 1 : 100 - tooltipLeftPct + 1}%`,
-            background: "#1a1a1f",
-            color: "#fff",
-            padding: "8px 10px",
-            borderRadius: 8,
-            fontSize: 11,
-            pointerEvents: "none",
-            minWidth: 140,
-            boxShadow: "0 4px 12px rgba(0,0,0,.18)",
-            lineHeight: 1.5,
-          } as React.CSSProperties}
+            inset: 0,
+            display: "grid",
+            placeItems: "center",
+            color: "var(--admin-ink-3)",
+            fontSize: 13,
+          }}
         >
-          <div style={{ color: "rgba(255,255,255,.65)", marginBottom: 4 }}>
-            {hovered.statDate}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#007aff" }} />
-              누적
-            </span>
-            <strong style={{ fontVariantNumeric: "tabular-nums" }}>
-              {nfmt(hovered.totalUsers)}명
-            </strong>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 2 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#2dbd6f" }} />
-              일별 신규
-            </span>
-            <strong style={{ fontVariantNumeric: "tabular-nums" }}>
-              +{nfmt(hoveredDaily)}
-            </strong>
-          </div>
+          {empty ? "표시할 데이터가 부족합니다." : ""}
         </div>
+      ) : (
+        (() => {
+          const pathTotal = totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yT(v).toFixed(1)}`).join(" ");
+          const pathDaily = dailies.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yD(v).toFixed(1)}`).join(" ");
+          const fillTotal = `${pathTotal} L${x(series.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
+          const tickIdx = [
+            0,
+            Math.floor(series.length / 4),
+            Math.floor(series.length / 2),
+            Math.floor((3 * series.length) / 4),
+            series.length - 1,
+          ];
+          const hovered = hoverIdx != null ? series[hoverIdx] : null;
+          const hoveredDaily = hoverIdx != null ? dailies[hoverIdx] : 0;
+          const hx = hoverIdx != null ? x(hoverIdx) : 0;
+          const tooltipLeftPct = hoverIdx != null ? (hx / W) * 100 : 0;
+          const placeRight = tooltipLeftPct < 55;
+          return (
+            <>
+              <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" style={{ display: "block" }}>
+                <defs>
+                  <linearGradient id="zg-growth" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" style={{ stopColor: "var(--admin-blue)", stopOpacity: 0.18 }} />
+                    <stop offset="100%" style={{ stopColor: "var(--admin-blue)", stopOpacity: 0 }} />
+                  </linearGradient>
+                </defs>
+                {[0, 0.25, 0.5, 0.75, 1].map((f, i) => (
+                  <line
+                    key={i}
+                    x1={P}
+                    x2={W - P}
+                    y1={P + f * (H - P - P)}
+                    y2={P + f * (H - P - P)}
+                    style={{ stroke: "var(--admin-border)" }}
+                    strokeDasharray="3 4"
+                  />
+                ))}
+                {[0, 0.25, 0.5, 0.75, 1].map((f, i) => {
+                  const v = Math.round(maxTotal - f * (maxTotal - minTotal));
+                  return (
+                    <text key={i} x={4} y={P + f * (H - P - P) + 4} fontSize="10" style={{ fill: "var(--admin-ink-3)" }}>
+                      {nfmt(v)}
+                    </text>
+                  );
+                })}
+                <path d={fillTotal} fill="url(#zg-growth)" />
+                <path d={pathTotal} fill="none" style={{ stroke: "var(--admin-blue)" }} strokeWidth={2} strokeLinejoin="round" />
+                <path
+                  d={pathDaily}
+                  fill="none"
+                  style={{ stroke: "var(--admin-good)" }}
+                  strokeWidth={1.8}
+                  strokeLinejoin="round"
+                  opacity={0.9}
+                />
+                {tickIdx.map((idx, n) => {
+                  const date = series[idx]?.statDate ?? "";
+                  const label = date ? date.slice(5) : `Day ${idx + 1}`;
+                  return (
+                    <text
+                      key={n}
+                      x={x(idx)}
+                      y={H - 10}
+                      fontSize="10"
+                      style={{ fill: "var(--admin-ink-3)" }}
+                      textAnchor="middle"
+                    >
+                      {label}
+                    </text>
+                  );
+                })}
+                {hovered && (
+                  <>
+                    <line
+                      x1={hx}
+                      x2={hx}
+                      y1={P}
+                      y2={H - P}
+                      style={{ stroke: "var(--admin-ink)" }}
+                      strokeOpacity={0.15}
+                      strokeDasharray="2 3"
+                    />
+                    <circle
+                      cx={hx}
+                      cy={yT(hovered.totalUsers)}
+                      r={4}
+                      style={{ fill: "var(--admin-card)", stroke: "var(--admin-blue)" }}
+                      strokeWidth={2}
+                    />
+                    <circle
+                      cx={hx}
+                      cy={yD(hoveredDaily)}
+                      r={4}
+                      style={{ fill: "var(--admin-card)", stroke: "var(--admin-good)" }}
+                      strokeWidth={2}
+                    />
+                  </>
+                )}
+              </svg>
+              {hovered && (
+                <div
+                  style={
+                    {
+                      position: "absolute",
+                      top: 8,
+                      [placeRight ? "left" : "right"]: `${placeRight ? tooltipLeftPct + 1 : 100 - tooltipLeftPct + 1}%`,
+                      background: "var(--admin-ink)",
+                      color: "var(--admin-card)",
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      fontSize: 11,
+                      pointerEvents: "none",
+                      minWidth: 140,
+                      boxShadow: "0 4px 12px rgba(0,0,0,.18)",
+                      lineHeight: 1.5,
+                    } as React.CSSProperties
+                  }
+                >
+                  <div style={{ opacity: 0.65, marginBottom: 4 }}>{hovered.statDate}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--admin-blue)" }} />
+                      누적
+                    </span>
+                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>{nfmt(hovered.totalUsers)}명</strong>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 2 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--admin-good)" }} />
+                      일별 신규
+                    </span>
+                    <strong style={{ fontVariantNumeric: "tabular-nums" }}>+{nfmt(hoveredDaily)}</strong>
+                  </div>
+                </div>
+              )}
+            </>
+          );
+        })()
       )}
     </div>
   );
 };
 
+const LegendDot: React.FC<{ color: string; label: string }> = ({ color, label }) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+    <span style={{ width: 8, height: 8, borderRadius: "50%", background: color }} /> {label}
+  </span>
+);
+
+/* ───────────────────────── 국가 분포 ───────────────────────── */
+
+const CountriesCard: React.FC<{ countries: { code: string; count: number }[]; loading: boolean }> = ({
+  countries,
+  loading,
+}) => {
+  const knownMax = countries.find((c) => c.code && c.code.toUpperCase() !== "UNKNOWN")?.count ?? 1;
+  return (
+    <div style={{ ...cardFill, padding: 20 }}>
+      <CardHeader title="국가별 유저 분포" sub={`전체 ${countries.length || 0}개 · 스크롤하여 확인`} />
+      {/* 고정 높이(카드 남은 영역) + 내부 스크롤 */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          height: "100%",
+          overflowY: "auto",
+          paddingRight: 6,
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+        }}
+      >
+        {countries.length === 0 ? (
+          <div
+            style={{
+              flex: 1,
+              display: "grid",
+              placeItems: "center",
+              color: "var(--admin-ink-3)",
+              fontSize: 13,
+            }}
+          >
+            {loading ? "불러오는 중…" : "국가별 데이터가 없습니다."}
+          </div>
+        ) : (
+          countries.map((c) => {
+            const isUnknown = !c.code || c.code.toUpperCase() === "UNKNOWN";
+            const pct = isUnknown ? 0 : c.count / knownMax;
+            return (
+              <div
+                key={c.code || "UNKNOWN"}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "100px 1fr 56px",
+                  alignItems: "center",
+                  gap: 10,
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 12,
+                    color: isUnknown ? "var(--admin-ink-3)" : "var(--admin-ink-2)",
+                    fontWeight: 500,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {isUnknown ? "UNKNOWN" : countryNameKo(c.code)}{" "}
+                  <span style={{ color: "var(--admin-ink-3)" }}>({c.code || "—"})</span>
+                </span>
+                <div
+                  style={{
+                    height: 8,
+                    background: "var(--admin-bg)",
+                    borderRadius: 99,
+                    position: "relative",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      width: `${Math.min(100, pct * 100)}%`,
+                      background: isUnknown ? "var(--admin-border)" : "var(--admin-blue)",
+                      opacity: isUnknown ? 1 : pct >= 0.95 ? 1 : 0.35,
+                      borderRadius: 99,
+                    }}
+                  />
+                </div>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textAlign: "right",
+                    fontVariantNumeric: "tabular-nums",
+                    color: isUnknown ? "var(--admin-ink-3)" : "var(--admin-ink)",
+                  }}
+                >
+                  {nfmt(c.count)}
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ───────────────────────── 그리드 (데스크탑) ───────────────────────── */
+
+/** 폭 측정이 끝난 뒤에만 그리드를 그린다 (SSR·최초 렌더 폭 튐 방지). 마운트 시점에 ref 가 붙도록 별도 컴포넌트. */
+const DashboardGrid: React.FC<{
+  layout: LayoutItem[];
+  editable: boolean;
+  onLayoutChange: (l: Layout) => void;
+  children: React.ReactNode;
+}> = ({ layout, editable, onLayoutChange, children }) => {
+  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+  return (
+    <div
+      ref={containerRef}
+      className={`zg-dash${editable ? " is-editing" : ""}`}
+      style={{ width: "100%", minWidth: 0 }}
+    >
+      {mounted && width > 0 && (
+        <GridLayout
+          width={width}
+          layout={layout}
+          gridConfig={{ cols: GRID_COLS, rowHeight: ROW_H, margin: [GAP, GAP], containerPadding: [0, 0] }}
+          dragConfig={{ enabled: editable, cancel: "button, a, input, select, textarea" }}
+          resizeConfig={{ enabled: editable, handles: ["se"] }}
+          onLayoutChange={onLayoutChange}
+        >
+          {children}
+        </GridLayout>
+      )}
+    </div>
+  );
+};
+
+/* ───────────────────────── 페이지 ───────────────────────── */
+
 const DashboardPage: React.FC = () => {
   const router = useRouter();
   const ready = useAdminAuthGuard();
-  const unansweredCount = useUnansweredInquiryCount();
+  const isMobile = useIsMobile();
+  const unansweredCount = useUnansweredInquiryCount(ready);
+  const trainerPending = usePendingTrainerCount(ready);
+  const lecturePending = usePendingLectureCount(ready);
+
   const [overview, setOverview] = useState<PlatformStats | null>(null);
   const [series, setSeries] = useState<PlatformStats[]>([]);
+  const [baseLoading, setBaseLoading] = useState(true);
   const [rangeDays, setRangeDays] = useState<number>(DEFAULT_RANGE_DAYS);
   const [rangeOpen, setRangeOpen] = useState(false);
   const rangeRef = useRef<HTMLDivElement | null>(null);
+
+  const [today, setToday] = useState<TodayStats | null>(null);
+  const [daily, setDaily] = useState<DailyRevenue[] | null>(null);
+  const [monthly, setMonthly] = useState<MonthlyRevenue[] | null>(null);
+  const [extraLoading, setExtraLoading] = useState(true);
+
+  // 레이아웃: 마운트 후 localStorage 에서 읽는다 (SSR 과 무관하게 클라이언트에서만)
+  const [layout, setLayout] = useState<LayoutItem[]>(DEFAULT_LAYOUT);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    setLayout(loadLayout());
+  }, []);
+
+  useEffect(() => {
+    if (isMobile) setEditing(false);
+  }, [isMobile]);
 
   useEffect(() => {
     if (!ready) return;
     const to = new Date();
     const from = new Date();
     from.setDate(to.getDate() - (rangeDays - 1));
-    Promise.all([fetchStatsOverview(), fetchStatsTimeseries(toIsoDate(from), toIsoDate(to))]).then(
-      ([ov, ts]) => {
-        setOverview(ov);
-        setSeries(ts);
-      },
-    );
+    setBaseLoading(true);
+    Promise.all([fetchStatsOverview(), fetchStatsTimeseries(toIsoDate(from), toIsoDate(to))]).then(([ov, ts]) => {
+      setOverview(ov);
+      setSeries(ts);
+      setBaseLoading(false);
+    });
   }, [ready, rangeDays]);
+
+  // 오늘 지표·매출 — 백엔드 미배포/실패 시 null → 카드에 "—"
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    Promise.all([fetchTodayStats(), fetchDailyRevenue(), fetchMonthlyRevenue(12)]).then(([t, d, m]) => {
+      if (cancelled) return;
+      setToday(t);
+      setDaily(d);
+      setMonthly(m);
+      setExtraLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   useEffect(() => {
     if (!rangeOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (rangeRef.current && !rangeRef.current.contains(e.target as Node)) {
-        setRangeOpen(false);
-      }
+      if (rangeRef.current && !rangeRef.current.contains(e.target as Node)) setRangeOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -366,16 +1132,12 @@ const DashboardPage: React.FC = () => {
 
   const todayDelta = useMemo(() => {
     if (series.length < 2) return undefined;
-    const last = series[series.length - 1].totalUsers;
-    const prev = series[series.length - 2].totalUsers;
-    return last - prev;
+    return series[series.length - 1].totalUsers - series[series.length - 2].totalUsers;
   }, [series]);
 
   const weekDelta = useMemo(() => {
     if (series.length < 8) return undefined;
-    const last = series[series.length - 1].totalUsers;
-    const prev = series[series.length - 8].totalUsers;
-    return last - prev;
+    return series[series.length - 1].totalUsers - series[series.length - 8].totalUsers;
   }, [series]);
 
   const countries = useMemo(() => {
@@ -387,17 +1149,164 @@ const DashboardPage: React.FC = () => {
     return [...known, ...unknown];
   }, [overview]);
 
-  // 비율 계산은 UNKNOWN 제외한 1위 기준 (UNKNOWN이 압도적으로 큰 케이스 방지)
-  const knownMax = countries.find((c) => c.code && c.code.toUpperCase() !== "UNKNOWN")?.count ?? 1;
+  const onLayoutChange = useCallback(
+    (next: Layout) => {
+      if (!editing) return;
+      setLayout(next.map((n) => ({ ...(DEFAULT_LAYOUT.find((d) => d.i === n.i) ?? {}), ...n })));
+      saveLayout(next);
+    },
+    [editing],
+  );
+
+  const resetLayout = () => {
+    clearLayout();
+    setLayout(DEFAULT_LAYOUT.map((l) => ({ ...l })));
+  };
+
+  const go = useCallback((path: string) => router.push(path), [router]);
 
   if (!ready) return null;
 
+  const renderCard = (id: CardId): React.ReactNode => {
+    switch (id) {
+      case "kpi-users":
+        return (
+          <KpiCard
+            label="전체 유저 수"
+            value={overview?.totalUsers ?? null}
+            delta={weekDelta}
+            trendLabel="지난 7일 대비"
+            tone="blue"
+          />
+        );
+      case "kpi-signup":
+        return (
+          <KpiCard
+            label="오늘 가입"
+            value={todayDelta ?? null}
+            delta={todayDelta}
+            trendLabel="어제 대비"
+            tone="good"
+          />
+        );
+      case "kpi-auditions":
+        return (
+          <KpiCard
+            label="진행중 오디션"
+            value={overview?.totalAuditions ?? null}
+            trendLabel="누적"
+            tone="warn"
+          />
+        );
+      case "kpi-applications":
+        return (
+          <KpiCard
+            label="누적 지원자"
+            value={overview?.totalApplications ?? null}
+            trendLabel="누적"
+            tone="blue"
+          />
+        );
+      case "today":
+        return <TodayCard today={today} loading={extraLoading} />;
+      case "revenue":
+        return <RevenueCard daily={daily} monthly={monthly} loading={extraLoading} />;
+      case "pending":
+        return (
+          <PendingCard
+            onGo={go}
+            items={[
+              {
+                label: "고객 목소리함",
+                desc: unansweredCount > 0 ? `미응답 ${unansweredCount}건 · 응답 대기` : "미응답 문의 없음",
+                icon: "mail",
+                tint: "var(--admin-blue-tint)",
+                count: unansweredCount,
+                path: "/customerInquiry",
+              },
+              {
+                label: "트레이너 신청",
+                desc: trainerPending > 0 ? `승인 대기 ${trainerPending}건` : "승인 대기 없음",
+                icon: "people",
+                tint: "var(--admin-good-tint)",
+                count: trainerPending,
+                path: "/trainer",
+              },
+              {
+                label: "클래스 신청",
+                desc: lecturePending > 0 ? `승인 대기 ${lecturePending}건` : "승인 대기 없음",
+                icon: "video",
+                tint: "var(--admin-warn-tint)",
+                count: lecturePending,
+                path: "/class",
+              },
+            ]}
+          />
+        );
+      case "growth":
+        return (
+          <div style={{ ...cardFill, padding: 20 }}>
+            <CardHeader
+              title="날짜별 유저 수"
+              sub={`최근 ${rangeDays}일 · 누적 + 일일 신규`}
+              right={
+                <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 12, flexWrap: "wrap" }}>
+                  <LegendDot color="var(--admin-blue)" label="누적 유저" />
+                  <LegendDot color="var(--admin-good)" label="일별 신규" />
+                </div>
+              }
+            />
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <GrowthChart series={series} />
+            </div>
+          </div>
+        );
+      case "countries":
+        return <CountriesCard countries={countries} loading={baseLoading} />;
+    }
+  };
+
+  const gridEditable = editing && !isMobile;
+
   return (
     <AdminShell>
+      <style>{`
+        .zg-dash .react-grid-item.react-grid-placeholder {
+          background: var(--admin-blue);
+          opacity: .12;
+          border-radius: 14px;
+        }
+        .zg-dash.is-editing .react-grid-item > div:first-child {
+          outline: 1.5px dashed var(--admin-blue);
+          outline-offset: -1.5px;
+          cursor: move;
+        }
+        .zg-dash .react-grid-item.react-draggable-dragging { z-index: 5; }
+      `}</style>
       <PageShell
         title="관리자 대시보드"
         action={
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {!isMobile && (
+              <>
+                <button
+                  style={{ ...btnSecondary, cursor: "pointer" }}
+                  onClick={resetLayout}
+                  title="카드 배치·크기를 기본값으로 되돌립니다"
+                >
+                  기본 배치로
+                </button>
+                <button
+                  style={editing ? { ...btnPrimary, cursor: "pointer" } : { ...btnSecondary, cursor: "pointer" }}
+                  onClick={() => setEditing((v) => !v)}
+                  aria-pressed={editing}
+                  title={editing ? "편집 완료 — 배치를 잠급니다" : "카드를 드래그·크기 조절합니다"}
+                >
+                  <AdminIcon name="edit" size={14} />
+                  {editing ? "편집 완료" : "편집"}
+                </button>
+              </>
+            )}
             <div ref={rangeRef} style={{ position: "relative" }}>
               <button
                 style={{ ...btnSecondary, cursor: "pointer" }}
@@ -409,10 +1318,7 @@ const DashboardPage: React.FC = () => {
                 <AdminIcon
                   name="chevron_down"
                   size={14}
-                  style={{
-                    transform: rangeOpen ? "rotate(180deg)" : "none",
-                    transition: "transform .15s",
-                  }}
+                  style={{ transform: rangeOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }}
                 />
               </button>
               {rangeOpen && (
@@ -457,7 +1363,7 @@ const DashboardPage: React.FC = () => {
                           textAlign: "left",
                         }}
                         onMouseEnter={(e) => {
-                          if (!active) e.currentTarget.style.background = "var(--admin-bg, #f6f6f8)";
+                          if (!active) e.currentTarget.style.background = "var(--admin-bg)";
                         }}
                         onMouseLeave={(e) => {
                           if (!active) e.currentTarget.style.background = "transparent";
@@ -474,264 +1380,34 @@ const DashboardPage: React.FC = () => {
           </div>
         }
       >
-        {/* KPI grid */}
-        <div
-          className="zg-grid-4"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr)",
-            gap: 14,
-            marginBottom: 24,
-          }}
-        >
-          <KpiCard
-            label="전체 유저 수"
-            value={overview?.totalUsers ?? 0}
-            delta={weekDelta}
-            trendLabel="지난 7일 대비"
-            tone="blue"
-          />
-          <KpiCard
-            label="오늘 가입"
-            value={todayDelta ?? 0}
-            delta={todayDelta}
-            trendLabel="어제 대비"
-            tone="good"
-          />
-          <KpiCard
-            label="진행중 오디션"
-            value={overview?.totalAuditions ?? 0}
-            trendLabel="누적"
-            tone="warn"
-          />
-          <KpiCard
-            label="누적 지원자"
-            value={overview?.totalApplications ?? 0}
-            trendLabel="누적"
-            tone="blue"
-          />
-        </div>
+        {editing && !isMobile && (
+          <p style={{ fontSize: 12, color: "var(--admin-ink-2)", margin: "0 0 10px" }}>
+            카드를 끌어 옮기고, 오른쪽 아래 모서리로 크기를 바꿀 수 있어요. 배치는 이 브라우저에 저장됩니다.
+          </p>
+        )}
 
-        {/* Charts row */}
-        <div
-          className="zg-split-2-1"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "2fr 1fr",
-            gap: 14,
-            marginBottom: 24,
-          }}
-        >
-          <div style={{ ...adminCardStyle, padding: 22 }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "baseline",
-                marginBottom: 12,
-              }}
-            >
-              <div>
-                <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>날짜별 유저 수</h3>
-                <p style={{ fontSize: 12, color: "var(--admin-ink-3)", margin: "4px 0 0" }}>
-                  최근 {rangeDays}일 · 누적 + 일일 신규
-                </p>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 12 }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      background: "#007aff",
-                    }}
-                  />{" "}
-                  누적 유저
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      background: "#2dbd6f",
-                    }}
-                  />{" "}
-                  일별 신규
-                </span>
-              </div>
-            </div>
-            <GrowthChart series={series} />
+        {isMobile ? (
+          /* 모바일(820px 이하): 그리드 편집 끄고 1열로 쌓기 — 높이는 기본 배치의 칸 높이 그대로 */
+          <div style={{ display: "flex", flexDirection: "column", gap: GAP }}>
+            {CARD_ORDER.map((id) => {
+              const def = DEFAULT_LAYOUT.find((l) => l.i === id)!;
+              const h = id === "today" ? 11 : def.h;
+              return (
+                <div key={id} style={{ height: rowsToPx(h), minWidth: 0 }}>
+                  {renderCard(id)}
+                </div>
+              );
+            })}
           </div>
-
-          <div style={{ ...adminCardStyle, padding: 22, display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <div style={{ marginBottom: 14, flexShrink: 0 }}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>국가별 유저 분포</h3>
-              <p style={{ fontSize: 12, color: "var(--admin-ink-3)", margin: "4px 0 0" }}>
-                전체 {countries.length || 0}개 · 스크롤하여 확인
-              </p>
-            </div>
-            {countries.length === 0 ? (
-              <div
-                style={{
-                  padding: 24,
-                  textAlign: "center",
-                  color: "var(--admin-ink-3)",
-                  fontSize: 13,
-                }}
-              >
-                국가별 데이터가 없습니다.
+        ) : (
+          <DashboardGrid layout={layout} editable={gridEditable} onLayoutChange={onLayoutChange}>
+            {CARD_ORDER.map((id) => (
+              <div key={id} style={{ minWidth: 0 }}>
+                {renderCard(id)}
               </div>
-            ) : (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                  maxHeight: 240,
-                  overflowY: "auto",
-                  paddingRight: 6,
-                }}
-              >
-                {countries.map((c) => {
-                  const isUnknown = !c.code || c.code.toUpperCase() === "UNKNOWN";
-                  const pct = isUnknown ? 0 : c.count / knownMax;
-                  return (
-                    <div
-                      key={c.code || "UNKNOWN"}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "100px 1fr 56px",
-                        alignItems: "center",
-                        gap: 10,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          color: isUnknown ? "var(--admin-ink-3)" : "var(--admin-ink-2)",
-                          fontWeight: 500,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {isUnknown ? "UNKNOWN" : countryNameKo(c.code)}{" "}
-                        <span style={{ color: "var(--admin-ink-3)" }}>
-                          ({c.code || "—"})
-                        </span>
-                      </span>
-                      <div
-                        style={{
-                          height: 8,
-                          background: "#f1f1f5",
-                          borderRadius: 99,
-                          position: "relative",
-                          overflow: "hidden",
-                        }}
-                      >
-                        <div
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            width: `${Math.min(100, pct * 100)}%`,
-                            background: isUnknown
-                              ? "#d4d4dc"
-                              : pct >= 0.95
-                              ? "linear-gradient(90deg, #007aff, #5d8bff)"
-                              : "#c8d4ea",
-                            borderRadius: 99,
-                          }}
-                        />
-                      </div>
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          textAlign: "right",
-                          fontVariantNumeric: "tabular-nums",
-                          color: isUnknown ? "var(--admin-ink-3)" : "var(--admin-ink)",
-                        }}
-                      >
-                        {nfmt(c.count)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Quick actions */}
-        <div
-          style={{
-            marginBottom: 16,
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-          }}
-        >
-          <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>바로가기</h2>
-          <span style={{ fontSize: 12, color: "var(--admin-ink-3)" }}>자주 쓰는 운영 메뉴</span>
-        </div>
-        <div
-          className="zg-grid-3"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: 14,
-          }}
-        >
-          <QuickAction
-            label="오디션 관리"
-            desc="진행 중인 오디션·지원자 관리"
-            icon="star"
-            tint="#fff4e0"
-            onClick={() => router.push("/audition")}
-          />
-          <QuickAction
-            label="공지사항"
-            desc="ZIGG의 공지를 작성합니다"
-            icon="speaker"
-            tint="#ecf3ff"
-            onClick={() => router.push("/notice")}
-          />
-          <QuickAction
-            label="게시판 관리"
-            desc="카테고리별 최상단 공지 관리"
-            icon="community"
-            tint="#e6f7ee"
-            onClick={() => router.push("/board")}
-          />
-          <QuickAction
-            label="알림 발송"
-            desc="전체 유저 푸시·인앱 알림"
-            icon="bell"
-            tint="#ffeaea"
-            onClick={() => router.push("/notification")}
-          />
-          <QuickAction
-            label="티켓 관리"
-            desc="티켓 지급 · 결제내역 조회"
-            icon="ticket"
-            tint="#fff4e0"
-            onClick={() => router.push("/ticket")}
-          />
-          <QuickAction
-            label="고객 목소리함"
-            desc={
-              unansweredCount > 0
-                ? `미응답 ${unansweredCount}건 · 응답 대기`
-                : "유저 의견·문의 응답"
-            }
-            icon="mail"
-            tint="#ecf3ff"
-            badge={unansweredCount}
-            onClick={() => router.push("/customerInquiry")}
-          />
-        </div>
+            ))}
+          </DashboardGrid>
+        )}
       </PageShell>
     </AdminShell>
   );

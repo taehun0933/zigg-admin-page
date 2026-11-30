@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary, inputStyle } from "@/components/admin/PageShell";
+import NotificationHistory from "@/components/admin/NotificationHistory";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import UserAvatar from "@/components/admin/UserAvatar";
 import {
@@ -50,6 +51,8 @@ const MODES: { id: Mode; label: string; desc: string }[] = [
 ];
 
 const NotificationPage: React.FC = () => {
+  // 발송 성공 시 증가 → 하단 발송 기록 새로고침
+  const [historyKey, setHistoryKey] = useState(0);
   const ready = useAdminAuthGuard();
   const [topTab, setTopTab] = useState<TopTab>("broadcast");
   const [mode, setMode] = useState<Mode>("general");
@@ -218,6 +221,7 @@ const NotificationPage: React.FC = () => {
         setSelectedUsers([]);
         setDirectResult(result);
         setConfirmOpen(false);
+        setHistoryKey((k) => k + 1);
         return;
       }
       if (mode === "general") {
@@ -252,6 +256,7 @@ const NotificationPage: React.FC = () => {
       }
       setSuccess(true);
       setConfirmOpen(false);
+      setHistoryKey((k) => k + 1);
     } catch (e: any) {
       setError(e?.message || "발송 중 오류가 발생했습니다.");
     } finally {
@@ -866,6 +871,7 @@ const NotificationPage: React.FC = () => {
           />
         </div>
         )}
+        <NotificationHistory refreshKey={historyKey} />
       </PageShell>
 
       {confirmOpen && (

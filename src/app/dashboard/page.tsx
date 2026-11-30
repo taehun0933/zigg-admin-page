@@ -1130,11 +1130,6 @@ const DashboardPage: React.FC = () => {
     return () => document.removeEventListener("mousedown", onDown);
   }, [rangeOpen]);
 
-  const todayDelta = useMemo(() => {
-    if (series.length < 2) return undefined;
-    return series[series.length - 1].totalUsers - series[series.length - 2].totalUsers;
-  }, [series]);
-
   const weekDelta = useMemo(() => {
     if (series.length < 8) return undefined;
     return series[series.length - 1].totalUsers - series[series.length - 8].totalUsers;
@@ -1183,9 +1178,8 @@ const DashboardPage: React.FC = () => {
         return (
           <KpiCard
             label="오늘 가입"
-            value={todayDelta ?? null}
-            delta={todayDelta}
-            trendLabel="어제 대비"
+            value={today?.newUsers ?? null}
+            trendLabel="실시간 (KST 0시부터)"
             tone="good"
           />
         );

@@ -8,13 +8,16 @@ import { homePathOf } from "@/components/admin/useAdminAuthGuard";
 //    · pending : 강사 승인 대기
 //    · rejected: 강사 신청 반려 (재신청 버튼)
 //    · none    : 강사 권한 없음 (강사 신청 버튼)
+//    · signup  : ZIGG 계정 없음 → 강사로 가입 (앱 가입 안내 대신)
 export type OAuthNotice =
+  | { kind: "signup" }
   | { kind: "admin" }
   | { kind: "pending" }
   | { kind: "rejected"; reason: string }
   | { kind: "none" };
 
 export function nextPathAfterOAuth(r: OAuthLoginResult): { path: string; loggedIn: boolean } {
+  if (r.signupRequired) return { path: "/signin?oauth=signup", loggedIn: false };
   if (r.role === "TRAINER") {
     return { path: homePathOf("TRAINER"), loggedIn: true };
   }
@@ -37,6 +40,8 @@ export function oauthNoticeFromQuery(params: URLSearchParams): OAuthNotice | nul
       return { kind: "rejected", reason: params.get("reason") ?? "" };
     case "none":
       return { kind: "none" };
+    case "signup":
+      return { kind: "signup" };
     default:
       return null;
   }

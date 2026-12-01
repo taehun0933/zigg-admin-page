@@ -155,7 +155,7 @@ export default function TrainerSignInPage() {
       </div>
 
       <div className={s.foot}>
-        <div>아직 강사가 아니신가요? ZIGG 앱 계정으로 로그인하면 바로 강사 신청할 수 있어요.</div>
+        <div>아직 강사가 아니신가요? 소셜 계정으로 로그인하면 바로 강사로 가입·신청할 수 있어요. ZIGG 앱 계정이 없어도 돼요.</div>
         <div>
           <button type="button" className={s.subtle} onClick={() => router.push("/admin-signin")}>
             관리자 · 이메일 계정 로그인
@@ -168,6 +168,8 @@ export default function TrainerSignInPage() {
 
 function NoticeBox({ notice, onGo }: { notice: OAuthNotice; onGo: (path: string) => void }) {
   switch (notice.kind) {
+    case "signup":
+      return <SignupBox onDone={() => onGo("/trainer/apply?social=1")} />;
     case "pending":
       return (
         <div className={`${s.notice} ${s.warn}`}>
@@ -218,4 +220,54 @@ function NoticeBox({ notice, onGo }: { notice: OAuthNotice; onGo: (path: string)
         </div>
       );
   }
+}
+
+// ZIGG 계정이 없는 소셜 계정 → 앱 가입을 안내하지 않고 여기서 바로 강사로 가입시킨다.
+// 이름만 받는다 (닉네임·국가는 나중에 같은 계정으로 ZIGG 앱에 가입할 때 채운다).
+function SignupBox({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const trimmed = name.trim();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trimmed || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await authService.oauthSignup(trimmed);
+      onDone();
+    } catch (err) {
+      setError(errorMessageOf(err, "가입에 실패했어요. 다시 로그인해 주세요."));
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form className={`${s.notice} ${s.info}`} onSubmit={submit}>
+      <div>
+        아직 ZIGG 계정이 없어요. 강사로 가입할게요.
+        <small>이 소셜 계정으로 가입돼요. 나중에 ZIGG 앱도 같은 계정으로 이어서 쓸 수 있어요.</small>
+      </div>
+      <label className={s.field}>
+        <span>이름 (활동명)</span>
+        <input
+          className={s.input}
+          style={{ fontSize: 16 }}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={50}
+          placeholder="수강생에게 보일 이름"
+          autoComplete="name"
+          required
+        />
+      </label>
+      {/* 오류 줄은 항상 자리를 차지 (박스 높이 고정) */}
+      <small style={{ minHeight: 16, color: "#ff8a82", margin: 0 }}>{error ?? ""}</small>
+      <button type="submit" className={s.primary} disabled={!trimmed || submitting}>
+        {submitting ? "가입 중…" : "강사로 가입하고 신청하기"}
+      </button>
+    </form>
+  );
 }

@@ -1793,17 +1793,40 @@ const DashboardPage: React.FC = () => {
   return (
     <AdminShell>
       <style>{`
+        /* 편집 모드 드래그·리사이즈 (monitor-smp 대시보드와 같은 감각) */
+        .zg-dash .react-grid-item {
+          transition-duration: 180ms;
+          transition-timing-function: cubic-bezier(.2, .8, .2, 1);
+        }
         .zg-dash .react-grid-item.react-grid-placeholder {
           background: var(--admin-blue);
-          opacity: .12;
+          opacity: .14;
           border-radius: 14px;
+          transition-duration: 120ms;
         }
         .zg-dash.is-editing .react-grid-item > div:first-child {
           outline: 1.5px dashed var(--admin-blue);
           outline-offset: -1.5px;
-          cursor: move;
         }
-        .zg-dash .react-grid-item.react-draggable-dragging { z-index: 5; }
+        .zg-dash.is-editing .react-grid-item { cursor: grab; }
+        .zg-dash.is-editing .react-grid-item:active { cursor: grabbing; }
+        .zg-dash.is-editing .react-grid-item :is(button, a, input, select, textarea) { cursor: pointer; }
+        .zg-dash .react-grid-item.react-draggable-dragging {
+          z-index: 30;
+          transition: none;
+          will-change: transform;
+          cursor: grabbing !important;
+        }
+        .zg-dash .react-grid-item.react-draggable-dragging > div:first-child {
+          outline-style: solid;
+          border-radius: 14px;
+          box-shadow: 0 24px 48px -16px rgba(0, 0, 0, .28);
+        }
+        .zg-dash .react-grid-item.resizing { z-index: 30; opacity: .92; transition: none; }
+        .zg-dash .react-grid-item > .react-resizable-handle { opacity: 0; transition: opacity .15s; }
+        .zg-dash.is-editing .react-grid-item:hover > .react-resizable-handle { opacity: .55; }
+        .zg-dash .react-grid-item > .react-resizable-handle:hover { opacity: 1; }
+        .zg-dash.is-editing .react-grid-item * { user-select: none; }
       `}</style>
       <PageShell
         title="관리자 대시보드"

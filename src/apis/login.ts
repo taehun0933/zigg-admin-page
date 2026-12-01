@@ -66,34 +66,69 @@ export const authService = {
         `${getApiBaseUrl()}/trainer/oauth/login`,
         payload
       );
-      const tokenValue = response.headers["authorization"];
-      if (!tokenValue) {
-        throw new Error("로그인 응답에 토큰이 없습니다.");
-      }
       const result = response.data;
-      if (result.role === "TRAINER") {
-        // 소셜 로그인은 강사 권한만 통과 (관리자는 이메일 로그인 전용)
-        localStorage.setItem("token", tokenValue);
-        localStorage.setItem("role", result.role);
+      if (result.signupRequired) {
+        // ZIGG 계정이 없는 소셜 계정 → 토큰 없이 가입 토큰만 받는다. 강사 가입(oauthSignup)으로 이어감
         sessionStorage.removeItem(TRAINER_APPLY_TOKEN_KEY);
-      } else if (result.role === "ADMIN") {
-        sessionStorage.removeItem(TRAINER_APPLY_TOKEN_KEY);
-      } else {
-        sessionStorage.setItem(TRAINER_APPLY_TOKEN_KEY, tokenValue);
+        if (result.signupToken) sessionStorage.setItem(TRAINER_SIGNUP_TOKEN_KEY, result.signupToken);
+        return result;
       }
-      return result;
+      return storeOAuthResult(result, response.headers["authorization"]);
+    } catch (error) {
+      throw handleApiError(error);
+    }
+  },
+
+  // 강사 웹 가입 — 앱 계정이 없을 때 ZIGG 계정을 만든다(닉네임·국가는 나중에 앱 가입 때).
+  // 가입 후엔 로그인과 같게 처리 → 아직 강사가 아니므로 전환 신청 토큰으로 보관된다.
+  oauthSignup: async (name: string): Promise<OAuthLoginResult> => {
+    const signupToken = sessionStorage.getItem(TRAINER_SIGNUP_TOKEN_KEY);
+    if (!signupToken) {
+      throw new Error("가입 정보가 만료됐어요. 다시 로그인해 주세요.");
+    }
+    try {
+      const response = await axios.post<OAuthLoginResult>(`${getApiBaseUrl()}/trainer/oauth/signup`, {
+        signupToken,
+        name,
+      });
+      sessionStorage.removeItem(TRAINER_SIGNUP_TOKEN_KEY);
+      return storeOAuthResult(response.data, response.headers["authorization"]);
     } catch (error) {
       throw handleApiError(error);
     }
   },
 };
 
+/** 소셜 로그인·가입 결과 토큰 보관 — TRAINER 만 로그인, 강사 아니면 전환 신청용으로 sessionStorage */
+function storeOAuthResult(result: OAuthLoginResult, tokenValue: string | undefined): OAuthLoginResult {
+  if (!tokenValue) {
+    throw new Error("로그인 응답에 토큰이 없습니다.");
+  }
+  if (result.role === "TRAINER") {
+    // 소셜 로그인은 강사 권한만 통과 (관리자는 이메일 로그인 전용)
+    localStorage.setItem("token", tokenValue);
+    localStorage.setItem("role", result.role);
+    sessionStorage.removeItem(TRAINER_APPLY_TOKEN_KEY);
+  } else if (result.role === "ADMIN") {
+    sessionStorage.removeItem(TRAINER_APPLY_TOKEN_KEY);
+  } else {
+    sessionStorage.setItem(TRAINER_APPLY_TOKEN_KEY, tokenValue);
+  }
+  return result;
+}
+
 // 소셜 로그인했지만 아직 강사가 아닌 유저의 토큰 (전환 신청 전용)
 export const TRAINER_APPLY_TOKEN_KEY = "trainerApplyToken";
+// ZIGG 계정이 없는 소셜 계정의 강사 가입 토큰 (30분, 가입 1회용)
+export const TRAINER_SIGNUP_TOKEN_KEY = "trainerSignupToken";
 
 export interface OAuthLoginResult {
-  role: "USER" | "ADMIN" | "TRAINER" | "GUEST";
+  /** signupRequired=true 면 null */
+  role: "USER" | "ADMIN" | "TRAINER" | "GUEST" | null;
   trainerStatus: "PENDING" | "APPROVED" | "REJECTED" | null;
   rejectReason: string | null;
+  /** ZIGG 계정이 없음 → 강사 가입으로 이어간다 (구버전 서버는 필드 없음) */
+  signupRequired?: boolean;
+  signupToken?: string | null;
 }
 

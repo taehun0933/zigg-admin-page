@@ -21,13 +21,13 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { id: "dashboard", label: "대시보드", icon: "home", activeIcon: "home_activated", path: "/dashboard" },
+  { id: "dashboard", label: "대시보드", icon: "home", path: "/dashboard" },
   { id: "auditions", label: "오디션 관리", icon: "star", path: "/audition" },
   { id: "challenges", label: "챌린지 관리", icon: "award", path: "/challenge" },
-  { id: "boards", label: "게시판 관리", icon: "community", activeIcon: "community_activated", path: "/board" },
-  { id: "notices", label: "공지사항", icon: "speaker", activeIcon: "speaker_activated", path: "/notice" },
+  { id: "boards", label: "게시판 관리", icon: "community", path: "/board" },
+  { id: "notices", label: "공지사항", icon: "speaker", path: "/notice" },
   { id: "notify", label: "알림 발송", icon: "bell", path: "/notification" },
-  { id: "tickets", label: "티켓 관리", icon: "ticket", path: "/ticket" },
+  { id: "tickets", label: "티켓 관리", icon: "nav_ticket", path: "/ticket" },
   { id: "voices", label: "고객 목소리함", icon: "mail", path: "/customerInquiry" },
   { id: "trainers", label: "트레이너 관리", icon: "people", path: "/trainer" },
   { id: "lectures", label: "클래스 관리", icon: "video", path: "/class" },
@@ -203,10 +203,17 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
           />
         )}
         <span style={{ position: "relative", display: "grid", placeItems: "center" }}>
-          <AdminIcon
-            name={active && item.activeIcon ? item.activeIcon : item.icon}
-            size={20}
-            opacity={active ? 1 : 0.7}
+          {/* 아이콘 파일마다 색이 제각각이라 모양(mask)만 쓰고 색은 하나로 칠한다 → 밝기·명도 통일 */}
+          <span
+            aria-hidden
+            style={{
+              width: 20,
+              height: 20,
+              display: "block",
+              backgroundColor: active ? "var(--admin-blue)" : "var(--admin-ink-2)",
+              WebkitMask: `url(/icons/admin/${item.icon}.svg) center / contain no-repeat`,
+              mask: `url(/icons/admin/${item.icon}.svg) center / contain no-repeat`,
+            }}
           />
           {badgeCount > 0 && sidebarCollapsed && (
             <span

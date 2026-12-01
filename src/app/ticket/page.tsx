@@ -1,5 +1,6 @@
 "use client";
 
+import PurchaseCountryCard from "@/components/admin/PurchaseCountryCard";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary, inputStyle } from "@/components/admin/PageShell";
@@ -490,6 +491,8 @@ const TicketPage: React.FC = () => {
           </div>
         </div>
         )}
+
+        {tab === "pay" && <PurchaseCountryCard ticketType={purchaseTicketType || undefined} />}
 
         {tab === "pay" && (
           /* 결제내역 */

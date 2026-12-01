@@ -150,3 +150,23 @@ export async function getUserTicketSummary(
     return null;
   }
 }
+
+/** 실결제 유저 국가 분포 한 줄 — country 는 유저 국적 코드(없으면 "UNKNOWN") */
+export interface PurchaseCountry {
+  country: string;
+  purchases: number;
+  buyers: number;
+}
+
+/** GET /tickets/purchases/countries (실결제만, 서버 5분 캐시). 실패 시 null */
+export async function getPurchaseCountries(ticketType?: TicketType): Promise<PurchaseCountry[] | null> {
+  try {
+    const res = await apiClient.get<PurchaseCountry[]>("/tickets/purchases/countries", {
+      params: ticketType ? { ticketType } : {},
+    });
+    return Array.isArray(res.data) ? res.data : null;
+  } catch (e) {
+    handleApiError(e);
+    return null;
+  }
+}

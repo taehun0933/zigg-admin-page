@@ -71,17 +71,18 @@ const AuditionPage: React.FC = () => {
   }, [ready]);
 
   const grouped = useMemo(() => {
-    const now = new Date();
-    const sorted = [...auditions].sort(
-      (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
-    );
+    // 시작·마감일은 KST 날짜(yyyy-MM-dd)이고 마감일 당일까지 진행중이다 (앱·서버와 같은 기준).
+    // new Date("2026-12-01") 은 UTC 0시(KST 09시)라 마감 당일 오전 9시부터 '종료'로 잘못 보였다 → 날짜 문자열로 비교.
+    const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    const day = (d: string) => (d ?? "").slice(0, 10);
+    const sorted = [...auditions].sort((a, b) => day(b.endDate).localeCompare(day(a.endDate)));
     const alwaysOn = sorted.filter((a) => a.isAlwaysOn);
     const regular = sorted.filter((a) => !a.isAlwaysOn);
     return {
       alwaysOn,
-      ongoing: regular.filter((a) => new Date(a.startDate) <= now && new Date(a.endDate) >= now),
-      upcoming: regular.filter((a) => new Date(a.startDate) > now),
-      completed: regular.filter((a) => new Date(a.endDate) < now),
+      ongoing: regular.filter((a) => day(a.startDate) <= today && day(a.endDate) >= today),
+      upcoming: regular.filter((a) => day(a.startDate) > today),
+      completed: regular.filter((a) => day(a.endDate) < today),
     };
   }, [auditions]);
 

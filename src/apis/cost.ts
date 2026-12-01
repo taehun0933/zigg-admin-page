@@ -32,10 +32,11 @@ export interface BudgetAlertSetting {
 /**
  * 사용액이 어느 기간 금액인지. AWS 예산은 매월 1일 00:00 UTC 에 초기화되고 사용액은 하루 몇 번만 갱신돼서,
  * 월초엔 아직 지난달 금액이 보일 수 있다 → AWS 집계 시각이 속한 달의 1일 ~ 집계일(UTC)로 기간을 표시한다.
+ * 집계 시각이 없으면(구버전 서버) 몇 월 금액인지 알 수 없으므로 null — 현재 시각으로 추측하지 않는다.
  */
 export function budgetSpendPeriod(s: BudgetAlertSetting | null | undefined) {
-  if (!s) return null;
-  const base = s.spendUpdatedAt ? new Date(s.spendUpdatedAt) : new Date();
+  if (!s?.spendUpdatedAt) return null;
+  const base = new Date(s.spendUpdatedAt);
   if (Number.isNaN(base.getTime())) return null;
   const y = base.getUTCFullYear();
   const m = base.getUTCMonth();
@@ -51,6 +52,8 @@ export function budgetSpendPeriod(s: BudgetAlertSetting | null | undefined) {
   return {
     /** 예: "11월" */
     monthLabel: `${m + 1}월`,
+    /** 그다음 달 (예: "12월") — 월초 "12월 금액은 집계 후 표시" 안내용 */
+    nextMonthLabel: `${((m + 1) % 12) + 1}월`,
     /** 예: "11/01 ~ 11/30" (UTC 날짜, 월 전체 범위) */
     range: `${pad(m + 1)}/01 ~ ${pad(m + 1)}/${pad(lastDay)}`,
     /** 지금 달 금액인지 (false = 월초라 아직 지난달 금액) */

@@ -707,7 +707,9 @@ const AwsCostCard: React.FC<{ onGo: () => void }> = ({ onGo }) => {
   const period = data?.configured ? budgetSpendPeriod(data) : null;
   const sub =
     data && data.configured
-      ? `${period ? `청구기간 ${period.range} (UTC)` : ""}${period?.updatedKst ? ` · ${period.updatedKst} 집계` : ""} · 한도 ${usd(limit ?? 0)}`
+      ? period && !period.isCurrentMonth
+        ? `${period.nextMonthLabel} 금액은 AWS 집계 후 표시돼요 (보통 하루 안) · 한도 ${usd(limit ?? 0)}`
+        : `${period ? `청구기간 ${period.range} · ${period.updatedKst} 집계 · ` : ""}한도 ${usd(limit ?? 0)}`
       : failed
       ? "불러오지 못했어요"
       : data
@@ -718,9 +720,9 @@ const AwsCostCard: React.FC<{ onGo: () => void }> = ({ onGo }) => {
     <div style={{ ...cardFill, padding: 18, gap: 8, containerType: "size" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <span style={{ fontSize: 13, color: "var(--admin-ink-2)", fontWeight: 500 }}>
-          {period ? `${period.monthLabel} AWS 비용` : "이번 달 AWS 비용"}
+          {period ? `${period.monthLabel} AWS 비용` : data?.configured ? "AWS 비용 (최근 집계)" : "이번 달 AWS 비용"}
           {period && !period.isCurrentMonth && (
-            <span style={{ fontSize: 11, color: "var(--admin-warn)", marginLeft: 6 }}>이번 달 집계 전</span>
+            <span style={{ fontSize: 11, color: "var(--admin-warn)", marginLeft: 6 }}>{period.monthLabel} 최종</span>
           )}
         </span>
         <button

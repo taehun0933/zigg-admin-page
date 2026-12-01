@@ -151,15 +151,25 @@ const BudgetAlertCard: React.FC = () => {
             {/* 요약 3칸: 이번 달 사용 / 월말 예상 / 다음 초기화 */}
             <div className="zg-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
               <StatBox
-                label={period ? `${period.monthLabel} 사용 · 청구기간 ${period.range} (UTC)` : "이번 달 사용"}
+                label={
+                  period
+                    ? period.isCurrentMonth
+                      ? `${period.monthLabel} 사용 · 청구기간 ${period.range} (UTC)`
+                      : `${period.monthLabel} 최종 사용 · ${period.range} (UTC)`
+                    : "최근 집계 사용액"
+                }
                 value={formatUsd(spend)}
-                sub={`한도 ${usd(limit)}의 ${Math.round(pct)}%${period?.updatedKst ? ` · ${period.updatedKst} 집계` : ""}${
-                  period && !period.isCurrentMonth ? " · 이번 달 집계 전" : ""
+                sub={`한도 ${usd(limit)}의 ${Math.round(pct)}%${
+                  period && !period.isCurrentMonth
+                    ? ` · ${period.nextMonthLabel} 금액은 AWS 집계 후 표시`
+                    : period?.updatedKst
+                    ? ` · ${period.updatedKst} 집계`
+                    : ""
                 }`}
                 tone={pct >= 100 ? "red" : pct >= 80 ? "warn" : "ink"}
               />
               <StatBox
-                label="월말 예상"
+                label={period && !period.isCurrentMonth ? `${period.monthLabel} 예상` : "월말 예상"}
                 value={setting.forecastedSpendUsd != null ? formatUsd(setting.forecastedSpendUsd) : "—"}
                 sub={
                   setting.forecastedSpendUsd != null && limit > 0

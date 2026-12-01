@@ -55,6 +55,7 @@ const FinancePage: React.FC = () => {
   const isMobile = useMediaQuery("(max-width: 640px)");
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [view, setView] = useState<"ledger" | "budget">("ledger");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [page, setPage] = useState(0); // 0-base
   const [pageData, setPageData] = useState<Page<FinanceTransaction> | null>(null);
@@ -152,11 +153,61 @@ const FinancePage: React.FC = () => {
         title="회계 원장"
         subtitle="수익(구글·애플 정산)과 지출(AWS·기타)을 하나의 원장으로 관리합니다. · 기준 통화 원화(KRW)"
         action={
-          <button style={btnPrimary} onClick={() => setAddOpen(true)}>
-            ＋ 비용 / 수익 추가
-          </button>
+          view === "ledger" ? (
+            <button style={btnPrimary} onClick={() => setAddOpen(true)}>
+              ＋ 비용 / 수익 추가
+            </button>
+          ) : undefined
         }
       >
+        {/* 페이지 탭: 원장 / AWS 비용 알림 */}
+        <div
+          role="tablist"
+          style={{
+            display: "flex",
+            gap: 4,
+            borderBottom: "1px solid var(--admin-border)",
+            marginBottom: 18,
+            overflowX: "auto",
+          }}
+        >
+          {(
+            [
+              { id: "ledger", label: "원장" },
+              { id: "budget", label: "AWS 비용 알림" },
+            ] as const
+          ).map((t) => {
+            const active = view === t.id;
+            return (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setView(t.id)}
+                style={{
+                  height: 40,
+                  padding: "0 14px",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  background: "transparent",
+                  color: active ? "var(--admin-ink)" : "var(--admin-ink-3)",
+                  borderBottom: `2px solid ${active ? "var(--admin-ink)" : "transparent"}`,
+                  marginBottom: -1,
+                  cursor: "pointer",
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {view === "budget" ? (
+          /* AWS 비용 알림 (AWS Budgets 한도·알림 간격·수신 메일) */
+          <BudgetAlertCard />
+        ) : (
+        <>
         {/* (A) 요약 카드 3장 */}
         <div
           className="zg-grid-3"
@@ -196,9 +247,6 @@ const FinancePage: React.FC = () => {
             }
           />
         </div>
-
-        {/* AWS 비용 알림 (AWS Budgets 한도·알림 간격·수신 메일) */}
-        <BudgetAlertCard />
 
         {/* (B) 필터 탭 + 건수 */}
         <div
@@ -350,6 +398,8 @@ const FinancePage: React.FC = () => {
               showLastButton
             />
           </div>
+        )}
+        </>
         )}
       </PageShell>
 

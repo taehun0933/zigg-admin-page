@@ -85,6 +85,40 @@ export async function fetchTodayStats(): Promise<TodayStats | null> {
   }
 }
 
+/** 구간 지표 — GET /stats/range (KST 날짜, 양끝 포함, 최대 366일) */
+export interface RangeStats {
+  from: string;
+  to: string;
+  days: number;
+  newUsers: number;
+  activeUsers: number;
+  reels: number;
+  challengeReels: number;
+  reelViews: number;
+  reelViewers: number;
+  posts: number;
+  comments: number;
+  applications: number;
+  chatMessages: number;
+  paidPurchases: number;
+  revenueUsd: number;
+  unpricedPurchases: number;
+  iosPurchases: number;
+  androidPurchases: number;
+}
+
+/** 실패 시 null */
+export async function fetchRangeStats(from: string, to: string): Promise<RangeStats | null> {
+  try {
+    const res = await apiClient.get<RangeStats>("/stats/range", { params: { from, to } });
+    if (!res.data || typeof res.data !== "object") return null;
+    return res.data;
+  } catch (e) {
+    handleApiError(e);
+    return null;
+  }
+}
+
 /** from/to: yyyy-MM-dd (생략 시 서버 기본 = KST 오늘까지 최근 30일). 실패 시 null */
 export async function fetchDailyRevenue(from?: string, to?: string): Promise<DailyRevenue[] | null> {
   try {

@@ -26,11 +26,13 @@ import { usePendingLectureCount } from "@/components/admin/usePendingLectureCoun
 import {
   DailyRevenue,
   fetchDailyRevenue,
+  fetchRangeStats,
   fetchMonthlyRevenue,
   fetchStatsOverview,
   fetchStatsTimeseries,
   fetchTodayStats,
   MonthlyRevenue,
+  RangeStats,
   PlatformStats,
   TodayStats,
 } from "@/apis/stats";
@@ -60,7 +62,8 @@ type CardId =
   | "revenue"
   | "pending"
   | "growth"
-  | "countries";
+  | "countries"
+  | "range";
 
 const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "kpi-users", x: 0, y: 0, w: 3, h: 2, minW: 2, minH: 2 },
@@ -72,6 +75,7 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "pending", x: 8, y: 7, w: 4, h: 7, minW: 3, minH: 4 },
   { i: "growth", x: 0, y: 14, w: 8, h: 6, minW: 4, minH: 4 },
   { i: "countries", x: 8, y: 14, w: 4, h: 6, minW: 3, minH: 4 },
+  { i: "range", x: 0, y: 20, w: 12, h: 6, minW: 4, minH: 5 },
 ];
 const CARD_ORDER = DEFAULT_LAYOUT.map((l) => l.i as CardId);
 
@@ -130,11 +134,6 @@ function nfmt(n: number) {
 
 function usd(n: number) {
   return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/** KST 기준 yyyy-MM */
-function kstMonth(): string {
-  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
 }
 
 /** SVG(recharts) 속성엔 CSS var() 가 안 먹으므로 토큰 실제 값을 읽어 쓴다. */
@@ -315,6 +314,78 @@ const TODAY_TILES: TodayTile[] = [
   { key: "ongoingChallenges", label: "진행중 챌린지" },
 ];
 
+/** 지표 타일 하나 (오늘 지표·구간 지표 공용). 부가 줄은 비어 있어도 자리를 유지한다. */
+const StatTile: React.FC<{ label: string; note?: string; text: string; sub: string; dim?: boolean }> = ({
+  label,
+  note,
+  text,
+  sub,
+  dim,
+}) => (
+  <div
+    style={{
+      containerType: "size",
+      background: "var(--admin-bg)",
+      border: "1px solid var(--admin-border)",
+      borderRadius: 10,
+      padding: "10px 12px",
+      display: "flex",
+      flexDirection: "column",
+      gap: 4,
+      minWidth: 0,
+      minHeight: 0,
+      opacity: dim ? 0.5 : 1,
+      transition: "opacity .15s",
+    }}
+  >
+    <span
+      style={{
+        fontSize: 12,
+        color: "var(--admin-ink-2)",
+        fontWeight: 500,
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+      {note && (
+        <span style={{ fontSize: 10, color: "var(--admin-ink-3)", marginLeft: 4 }}>({note})</span>
+      )}
+    </span>
+    <span
+      style={{
+        flex: 1,
+        display: "flex",
+        alignItems: "center",
+        fontSize: "clamp(18px, min(30cqh, 17cqw), 48px)",
+        fontWeight: 700,
+        letterSpacing: -0.5,
+        lineHeight: 1,
+        fontVariantNumeric: "tabular-nums",
+        color: text === "—" ? "var(--admin-ink-3)" : "var(--admin-ink)",
+        minHeight: 0,
+      }}
+    >
+      {text}
+    </span>
+    <span
+      title={sub}
+      style={{
+        fontSize: 10.5,
+        color: "var(--admin-warn)",
+        height: 13,
+        lineHeight: "13px",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {sub}
+    </span>
+  </div>
+);
+
 const TodayCard: React.FC<{ today: TodayStats | null; loading: boolean }> = ({ today, loading }) => (
   <div style={{ ...cardFill, padding: 20 }}>
     <CardHeader
@@ -342,73 +413,267 @@ const TodayCard: React.FC<{ today: TodayStats | null; loading: boolean }> = ({ t
         const raw = today ? (today[tile.key] as number) : null;
         const text = raw == null || typeof raw !== "number" ? "—" : (tile.format ?? nfmt)(raw);
         const sub = today && tile.sub ? tile.sub(today) : "";
-        return (
-          <div
-            key={tile.key}
-            style={{
-              containerType: "size",
-              background: "var(--admin-bg)",
-              border: "1px solid var(--admin-border)",
-              borderRadius: 10,
-              padding: "10px 12px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-              minWidth: 0,
-              minHeight: 0,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 12,
-                color: "var(--admin-ink-2)",
-                fontWeight: 500,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {tile.label}
-              {tile.note && (
-                <span style={{ fontSize: 10, color: "var(--admin-ink-3)", marginLeft: 4 }}>({tile.note})</span>
-              )}
-            </span>
-            <span
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                fontSize: "clamp(18px, min(30cqh, 17cqw), 48px)",
-                fontWeight: 700,
-                letterSpacing: -0.5,
-                lineHeight: 1,
-                fontVariantNumeric: "tabular-nums",
-                color: text === "—" ? "var(--admin-ink-3)" : "var(--admin-ink)",
-                minHeight: 0,
-              }}
-            >
-              {text}
-            </span>
-            <span
-              title={sub}
-              style={{
-                fontSize: 10.5,
-                color: "var(--admin-warn)",
-                height: 13,
-                lineHeight: "13px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {sub}
-            </span>
-          </div>
-        );
+        return <StatTile key={tile.key} label={tile.label} note={tile.note} text={text} sub={sub} />;
       })}
     </div>
   </div>
 );
+
+/* ───────────────────────── 구간 지표 ───────────────────────── */
+
+/** KST 기준 오늘 yyyy-MM-dd */
+function kstToday(): string {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/** yyyy-MM-dd 에 n일 더하기 (UTC 산술이라 시간대 영향 없음) */
+function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+type RangePreset = "7d" | "30d" | "90d" | "thisMonth" | "lastMonth";
+
+const RANGE_PRESETS: { key: RangePreset; label: string }[] = [
+  { key: "7d", label: "7일" },
+  { key: "30d", label: "30일" },
+  { key: "90d", label: "90일" },
+  { key: "thisMonth", label: "이번 달" },
+  { key: "lastMonth", label: "지난 달" },
+];
+
+function presetRange(p: RangePreset): { from: string; to: string } {
+  const today = kstToday();
+  switch (p) {
+    case "7d":
+      return { from: addDays(today, -6), to: today };
+    case "30d":
+      return { from: addDays(today, -29), to: today };
+    case "90d":
+      return { from: addDays(today, -89), to: today };
+    case "thisMonth":
+      return { from: `${today.slice(0, 7)}-01`, to: today };
+    case "lastMonth": {
+      const firstThis = `${today.slice(0, 7)}-01`;
+      const lastPrev = addDays(firstThis, -1);
+      return { from: `${lastPrev.slice(0, 7)}-01`, to: lastPrev };
+    }
+  }
+}
+
+const RANGE_MAX_DAYS = 366;
+
+interface RangeTile {
+  key: keyof RangeStats;
+  label: string;
+  note?: string;
+  format?: (n: number) => string;
+  sub?: (r: RangeStats) => string;
+}
+
+const RANGE_TILES: RangeTile[] = [
+  { key: "newUsers", label: "신규 가입" },
+  { key: "activeUsers", label: "활동 유저", note: "중복 제외" },
+  { key: "reels", label: "릴스 업로드" },
+  { key: "challengeReels", label: "챌린지 릴스" },
+  { key: "reelViews", label: "릴스 조회수" },
+  { key: "reelViewers", label: "릴스 시청자", note: "중복 제외" },
+  { key: "posts", label: "게시글" },
+  { key: "comments", label: "댓글" },
+  { key: "applications", label: "오디션 지원" },
+  { key: "chatMessages", label: "채팅 메시지" },
+  {
+    key: "paidPurchases",
+    label: "결제 건수",
+    sub: (r) => `iOS ${nfmt(r.iosPurchases)} · Android ${nfmt(r.androidPurchases)}`,
+  },
+  {
+    key: "revenueUsd",
+    label: "총매출",
+    format: usd,
+    sub: (r) => (r.unpricedPurchases > 0 ? `가격 미설정 ${nfmt(r.unpricedPurchases)}건 제외` : ""),
+  },
+];
+
+/**
+ * 기간을 골라 지표 합계를 본다. 서버 부하를 줄이려고
+ *  - 날짜를 바꿀 때마다가 아니라 프리셋 클릭·[조회] 때만 요청하고,
+ *  - 서버가 결과를 캐시(오늘 포함 60초, 과거 구간 1시간)한다.
+ */
+const RangeCard: React.FC = () => {
+  const isMobile = useIsMobile();
+  const [preset, setPreset] = useState<RangePreset | null>("30d");
+  const [from, setFrom] = useState(() => presetRange("30d").from);
+  const [to, setTo] = useState(() => presetRange("30d").to);
+  const [data, setData] = useState<RangeStats | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const reqId = useRef(0);
+
+  const load = useCallback(async (f: string, t: string) => {
+    const id = ++reqId.current;
+    setLoading(true);
+    setError("");
+    const res = await fetchRangeStats(f, t);
+    if (id !== reqId.current) return; // 더 최근 요청이 있으면 무시
+    setLoading(false);
+    if (res) setData(res);
+    else setError("지표를 불러오지 못했어요");
+  }, []);
+
+  useEffect(() => {
+    const r = presetRange("30d");
+    load(r.from, r.to);
+  }, [load]);
+
+  const today = kstToday();
+  const invalid =
+    !from || !to
+      ? "날짜를 선택하세요"
+      : from > to
+      ? "시작일이 종료일보다 늦어요"
+      : (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86400000 + 1 >
+        RANGE_MAX_DAYS
+      ? `최대 ${RANGE_MAX_DAYS}일까지 조회할 수 있어요`
+      : "";
+
+  const applyPreset = (p: RangePreset) => {
+    const r = presetRange(p);
+    setPreset(p);
+    setFrom(r.from);
+    setTo(r.to);
+    load(r.from, r.to);
+  };
+
+  const dateInput: React.CSSProperties = {
+    height: 30,
+    padding: "0 8px",
+    borderRadius: 8,
+    border: "1px solid var(--admin-border)",
+    background: "var(--admin-card)",
+    color: "var(--admin-ink)",
+    fontSize: isMobile ? 16 : 12.5,
+    fontVariantNumeric: "tabular-nums",
+    minWidth: 0,
+  };
+
+  const sub = error
+    ? error
+    : invalid
+    ? invalid
+    : data
+    ? `${data.from} ~ ${data.to} (KST) · ${nfmt(data.days)}일 합계`
+    : "불러오는 중…";
+
+  return (
+    <div style={{ ...cardFill, padding: 20 }}>
+      <CardHeader
+        title="구간 지표"
+        sub={sub}
+        right={
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "flex-end" }}>
+            <div
+              role="tablist"
+              style={{
+                display: "inline-flex",
+                flexWrap: "wrap",
+                padding: 3,
+                borderRadius: 10,
+                background: "var(--admin-bg)",
+                border: "1px solid var(--admin-border)",
+              }}
+            >
+              {RANGE_PRESETS.map((p) => {
+                const on = preset === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => applyPreset(p.key)}
+                    style={{
+                      height: 26,
+                      padding: "0 10px",
+                      borderRadius: 8,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: on ? "var(--admin-card)" : "transparent",
+                      color: on ? "var(--admin-ink)" : "var(--admin-ink-3)",
+                      boxShadow: on ? "0 1px 2px rgba(0,0,0,.06)" : "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <input
+                type="date"
+                aria-label="시작일"
+                value={from}
+                max={today}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  setPreset(null);
+                }}
+                style={dateInput}
+              />
+              <span style={{ fontSize: 12, color: "var(--admin-ink-3)" }}>~</span>
+              <input
+                type="date"
+                aria-label="종료일"
+                value={to}
+                max={today}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setPreset(null);
+                }}
+                style={dateInput}
+              />
+              <button
+                onClick={() => load(from, to)}
+                disabled={!!invalid || loading}
+                style={{
+                  ...btnPrimary,
+                  height: 30,
+                  padding: "0 12px",
+                  fontSize: 12.5,
+                  opacity: invalid || loading ? 0.5 : 1,
+                  cursor: invalid || loading ? "default" : "pointer",
+                }}
+              >
+                조회
+              </button>
+            </div>
+          </div>
+        }
+      />
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))",
+          gridAutoRows: "minmax(80px, 1fr)",
+          gap: 10,
+        }}
+      >
+        {RANGE_TILES.map((tile) => {
+          const raw = data ? (data[tile.key] as number) : null;
+          const text = raw == null || typeof raw !== "number" ? "—" : (tile.format ?? nfmt)(raw);
+          const tileSub = data && tile.sub ? tile.sub(data) : "";
+          return (
+            <StatTile key={tile.key} label={tile.label} note={tile.note} text={text} sub={tileSub} dim={loading} />
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 /* ───────────────────────── 매출 차트 ───────────────────────── */
 
@@ -497,16 +762,18 @@ const RevenueCard: React.FC<{
     }));
   }, [tab, daily, monthly]);
 
+  // 요약 = 일별 차트에 보이는 최근 한달(30일) 합계. 탭과 무관하게 고정.
   const thisMonth = useMemo(() => {
-    const ym = kstMonth();
-    if (monthly) {
-      const m = monthly.find((x) => x.month === ym);
-      return m
-        ? { revenue: m.revenueUsd, purchases: m.purchases, unpriced: m.unpricedPurchases }
-        : { revenue: 0, purchases: 0, unpriced: 0 };
-    }
-    return null;
-  }, [monthly]);
+    if (!daily) return null;
+    return daily.reduce(
+      (acc, d) => ({
+        revenue: acc.revenue + d.revenueUsd,
+        purchases: acc.purchases + d.purchases,
+        unpriced: acc.unpriced + d.unpricedPurchases,
+      }),
+      { revenue: 0, purchases: 0, unpriced: 0 },
+    );
+  }, [daily]);
 
   const hasData = !!points && points.length > 0;
 
@@ -570,13 +837,13 @@ const RevenueCard: React.FC<{
 
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: 12, flexShrink: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>이번 달 추정 매출</span>
+          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>최근 한달 총매출</span>
           <span style={{ ...summaryNum, color: thisMonth ? "var(--admin-ink)" : "var(--admin-ink-3)" }}>
             {thisMonth ? usd(thisMonth.revenue) : "—"}
           </span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>이번 달 결제 건수</span>
+          <span style={{ fontSize: 12, color: "var(--admin-ink-2)" }}>최근 한달 결제 건수</span>
           <span style={{ ...summaryNum, color: thisMonth ? "var(--admin-ink)" : "var(--admin-ink-3)" }}>
             {thisMonth ? `${nfmt(thisMonth.purchases)}건` : "—"}
           </span>
@@ -1255,6 +1522,8 @@ const DashboardPage: React.FC = () => {
             </div>
           </div>
         );
+      case "range":
+        return <RangeCard />;
       case "countries":
         return <CountriesCard countries={countries} loading={baseLoading} />;
     }

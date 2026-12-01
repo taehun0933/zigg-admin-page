@@ -23,6 +23,41 @@ export interface BudgetAlertSetting {
   actualSpendUsd: number | null;
   forecastedSpendUsd: number | null;
   autoBlock: BudgetAutoBlock | null;
+  /** AWS 가 사용액을 마지막으로 집계한 시각 (UTC ISO). 구버전 서버면 없음 */
+  spendUpdatedAt?: string | null;
+  /** 서버가 AWS 에서 읽어온 시각 (UTC ISO, 하루 1회 캐시) */
+  fetchedAt?: string | null;
+}
+
+/**
+ * 사용액이 어느 기간 금액인지. AWS 예산은 매월 1일 00:00 UTC 에 초기화되고 사용액은 하루 몇 번만 갱신돼서,
+ * 월초엔 아직 지난달 금액이 보일 수 있다 → AWS 집계 시각이 속한 달의 1일 ~ 집계일(UTC)로 기간을 표시한다.
+ */
+export function budgetSpendPeriod(s: BudgetAlertSetting | null | undefined) {
+  if (!s) return null;
+  const base = s.spendUpdatedAt ? new Date(s.spendUpdatedAt) : new Date();
+  if (Number.isNaN(base.getTime())) return null;
+  const y = base.getUTCFullYear();
+  const m = base.getUTCMonth();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const now = new Date();
+  const isCurrentMonth = now.getUTCFullYear() === y && now.getUTCMonth() === m;
+  const kst = (iso?: string | null) => {
+    if (!iso) return null;
+    const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+    return `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  };
+  return {
+    /** 예: "11월" */
+    monthLabel: `${m + 1}월`,
+    /** 예: "11/01 ~ 11/30" (UTC 날짜, 월 전체 범위) */
+    range: `${pad(m + 1)}/01 ~ ${pad(m + 1)}/${pad(lastDay)}`,
+    /** 지금 달 금액인지 (false = 월초라 아직 지난달 금액) */
+    isCurrentMonth,
+    /** AWS 집계 시각 (KST, "12/01 03:00") */
+    updatedKst: kst(s.spendUpdatedAt),
+  };
 }
 
 export interface BudgetAlertSettingRequest {

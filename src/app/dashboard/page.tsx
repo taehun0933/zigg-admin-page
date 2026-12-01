@@ -37,7 +37,7 @@ import {
   TodayStats,
 } from "@/apis/stats";
 import { countryNameKo } from "@/utils/countryName";
-import { BudgetAlertSetting, getBudgetSetting } from "@/apis/cost";
+import { BudgetAlertSetting, budgetSpendPeriod, getBudgetSetting } from "@/apis/cost";
 
 const RANGE_OPTIONS = [
   { days: 7, label: "최근 7일" },
@@ -704,9 +704,10 @@ const AwsCostCard: React.FC<{ onGo: () => void }> = ({ onGo }) => {
   const limit = data?.limitUsd ?? null;
   const pct = spend != null && limit ? Math.min(100, (spend / limit) * 100) : 0;
   const bar = pct >= 100 ? "var(--admin-red)" : pct >= 80 ? "var(--admin-warn)" : "var(--admin-blue)";
+  const period = data?.configured ? budgetSpendPeriod(data) : null;
   const sub =
     data && data.configured
-      ? `한도 ${usd(limit ?? 0)}${data.forecastedSpendUsd != null ? ` · 월말 예상 ${usd(data.forecastedSpendUsd)}` : ""}`
+      ? `${period ? `청구기간 ${period.range} (UTC)` : ""}${period?.updatedKst ? ` · ${period.updatedKst} 집계` : ""} · 한도 ${usd(limit ?? 0)}`
       : failed
       ? "불러오지 못했어요"
       : data
@@ -716,7 +717,12 @@ const AwsCostCard: React.FC<{ onGo: () => void }> = ({ onGo }) => {
   return (
     <div style={{ ...cardFill, padding: 18, gap: 8, containerType: "size" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 13, color: "var(--admin-ink-2)", fontWeight: 500 }}>이번 달 AWS 비용</span>
+        <span style={{ fontSize: 13, color: "var(--admin-ink-2)", fontWeight: 500 }}>
+          {period ? `${period.monthLabel} AWS 비용` : "이번 달 AWS 비용"}
+          {period && !period.isCurrentMonth && (
+            <span style={{ fontSize: 11, color: "var(--admin-warn)", marginLeft: 6 }}>이번 달 집계 전</span>
+          )}
+        </span>
         <button
           onClick={onGo}
           style={{ fontSize: 12, color: "var(--admin-blue)", fontWeight: 600, background: "transparent", cursor: "pointer" }}

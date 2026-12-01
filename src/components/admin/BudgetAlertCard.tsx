@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { adminCardStyle, btnPrimary, btnSecondary } from "@/components/admin/PageShell";
 import {
   BudgetAlertSetting,
+  budgetSpendPeriod,
   getBudgetSetting,
   updateBudgetSetting,
 } from "@/apis/cost";
@@ -97,6 +98,7 @@ const BudgetAlertCard: React.FC = () => {
     pct >= 100 ? "var(--admin-red)" : pct >= 80 ? "var(--admin-warn)" : "var(--admin-blue)";
   const block = setting?.autoBlock;
   const reset = nextResetInfo();
+  const period = setting?.configured ? budgetSpendPeriod(setting) : null;
   const blockText = block
     ? `IAM 사용자 ${block.users.join(", ") || "-"} 신규 리소스 생성 차단 · ${
         ACTION_STATUS_LABEL[block.status] ?? block.status
@@ -149,9 +151,11 @@ const BudgetAlertCard: React.FC = () => {
             {/* 요약 3칸: 이번 달 사용 / 월말 예상 / 다음 초기화 */}
             <div className="zg-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
               <StatBox
-                label="이번 달 사용"
+                label={period ? `${period.monthLabel} 사용 · 청구기간 ${period.range} (UTC)` : "이번 달 사용"}
                 value={formatUsd(spend)}
-                sub={`한도 ${usd(limit)}의 ${Math.round(pct)}%`}
+                sub={`한도 ${usd(limit)}의 ${Math.round(pct)}%${period?.updatedKst ? ` · ${period.updatedKst} 집계` : ""}${
+                  period && !period.isCurrentMonth ? " · 이번 달 집계 전" : ""
+                }`}
                 tone={pct >= 100 ? "red" : pct >= 80 ? "warn" : "ink"}
               />
               <StatBox

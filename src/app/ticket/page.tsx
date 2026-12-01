@@ -1,6 +1,6 @@
 "use client";
 
-import PurchaseCountryCard from "@/components/admin/PurchaseCountryCard";
+import { countryNameKo } from "@/utils/countryName";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary, inputStyle } from "@/components/admin/PageShell";
@@ -39,7 +39,7 @@ const PAID_FILTERS: { id: boolean; label: string }[] = [
 ];
 
 // 결제내역 테이블 컬럼 (헤더 · 데스크탑 행 공용)
-const PAY_GRID = "minmax(150px, 1.5fr) minmax(130px, 1fr) 90px 80px 65px 125px";
+const PAY_GRID = "minmax(150px, 1.5fr) minmax(130px, 1fr) 100px 90px 80px 65px 125px";
 
 const LOG_META: Record<TicketLogType, { label: string; sign: "+" | "-"; color: string }> = {
   PURCHASE: { label: "구매", sign: "+", color: "var(--admin-blue)" },
@@ -69,6 +69,21 @@ const PAY_CHIP: Record<string, { label: string; bg: string; fg: string }> = {
 
 const payChipOf = (paid: boolean, platform: PaymentPlatform | null) =>
   paid ? PAY_CHIP[platform ?? "PAID"] ?? PAY_CHIP.PAID : PAY_CHIP.FREE;
+
+/** 결제내역 국가 칸 — "미국 US", 미입력은 "-" (한 줄 고정, 길면 말줄임) */
+const CountryCell: React.FC<{ code?: string | null }> = ({ code }) => {
+  const c = code?.trim().toUpperCase();
+  const label = c ? countryNameKo(c) : "-";
+  return (
+    <span
+      title={c ? `${label} (${c})` : "국적 미입력"}
+      style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: c ? "var(--admin-ink)" : "var(--admin-ink-3)" }}
+    >
+      {label}
+      {c && <span style={{ color: "var(--admin-ink-3)", marginLeft: 4 }}>{c}</span>}
+    </span>
+  );
+};
 
 const PayChip: React.FC<{ paid: boolean; platform: PaymentPlatform | null }> = ({ paid, platform }) => {
   const chip = payChipOf(paid, platform);
@@ -492,7 +507,6 @@ const TicketPage: React.FC = () => {
         </div>
         )}
 
-        {tab === "pay" && <PurchaseCountryCard ticketType={purchaseTicketType || undefined} />}
 
         {tab === "pay" && (
           /* 결제내역 */
@@ -586,7 +600,7 @@ const TicketPage: React.FC = () => {
             style={{
               display: "grid",
               gridTemplateColumns: PAY_GRID,
-              minWidth: 740,
+              minWidth: 850,
               gap: 10,
               padding: "10px 22px",
               fontSize: 11,
@@ -597,6 +611,7 @@ const TicketPage: React.FC = () => {
           >
             <span>유저</span>
             <span>상품</span>
+            <span>국가</span>
             <span>티켓 종류</span>
             <span>결제 구분</span>
             <span style={{ textAlign: "right" }}>구매 매수</span>
@@ -616,7 +631,7 @@ const TicketPage: React.FC = () => {
                   style={{
                     display: "grid",
                     gridTemplateColumns: PAY_GRID,
-                    minWidth: 740,
+                    minWidth: 850,
                     gap: 10,
                     padding: "12px 22px",
                     borderTop: i ? "1px solid var(--admin-border)" : "none",
@@ -632,6 +647,7 @@ const TicketPage: React.FC = () => {
                     </div>
                   </div>
                   <span style={{ color: "var(--admin-ink-2)", overflowWrap: "anywhere" }}>{p.productName}</span>
+                  <CountryCell code={p.country} />
                   <TicketTypeChip type={p.ticketType} />
                   <span>
                     <PayChip paid={p.paid} platform={p.platform} />
@@ -662,6 +678,7 @@ const TicketPage: React.FC = () => {
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
                       <TicketTypeChip type={p.ticketType} />
                       <PayChip paid={p.paid} platform={p.platform} />
+                      <span style={{ fontSize: 11, color: "var(--admin-ink-2)", flexShrink: 0 }}>{p.country ? p.country.toUpperCase() : "-"}</span>
                       <span style={{ fontSize: 11, color: "var(--admin-ink-3)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {p.productName}
                       </span>

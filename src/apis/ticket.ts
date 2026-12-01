@@ -67,6 +67,8 @@ export interface TicketPurchase {
   paid: boolean;
   platform: PaymentPlatform | null;
   createdAt: string;
+  /** 결제한 유저 국적 코드 (ISO alpha-2). 미입력·구버전 서버면 null/undefined */
+  country?: string | null;
 }
 
 export interface Page<T> {

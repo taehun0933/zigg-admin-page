@@ -12,7 +12,10 @@ const LIST_HEIGHT = 216;
  * 티켓 결제 유저 국가 분포 (실결제 기준).
  * 결제내역 표의 "실결제만/전체" 토글과 무관하게 항상 실결제만 센다 — 무료 지급은 국가 분포 의미가 없어서.
  */
-const PurchaseCountryCard: React.FC<{ ticketType?: TicketType }> = ({ ticketType }) => {
+/**
+ * fill=true 면 부모(대시보드 그리드 칸) 높이를 꽉 채우고 목록이 남은 높이 안에서 스크롤한다.
+ */
+const PurchaseCountryCard: React.FC<{ ticketType?: TicketType; fill?: boolean }> = ({ ticketType, fill }) => {
   const [rows, setRows] = useState<PurchaseCountry[] | null>(null);
   const [loading, setLoading] = useState(true);
   const reqId = useRef(0);
@@ -32,7 +35,13 @@ const PurchaseCountryCard: React.FC<{ ticketType?: TicketType }> = ({ ticketType
   const max = known[0]?.purchases ?? 1;
 
   return (
-    <div style={{ ...adminCardStyle, padding: "18px 22px", marginBottom: 18 }}>
+    <div
+      style={
+        fill
+          ? { ...adminCardStyle, padding: "18px 22px", height: "100%", width: "100%", display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }
+          : { ...adminCardStyle, padding: "18px 22px", marginBottom: 18 }
+      }
+    >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>결제 국가 분포</div>
@@ -66,7 +75,7 @@ const PurchaseCountryCard: React.FC<{ ticketType?: TicketType }> = ({ ticketType
         <span style={{ textAlign: "right" }}>비율</span>
       </div>
 
-      <div style={{ height: LIST_HEIGHT, overflowY: "auto", paddingTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ ...(fill ? { flex: 1, minHeight: 0 } : { height: LIST_HEIGHT }), overflowY: "auto", paddingTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
         {!rows || rows.length === 0 ? (
           <div style={{ flex: 1, display: "grid", placeItems: "center", fontSize: 13, color: "var(--admin-ink-3)" }}>
             {loading ? "불러오는 중…" : rows ? "결제 내역이 없어요." : "국가 분포를 불러오지 못했어요."}

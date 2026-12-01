@@ -18,6 +18,7 @@ import {
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary } from "@/components/admin/PageShell";
 import AdminIcon from "@/components/admin/AdminIcon";
+import PurchaseCountryCard from "@/components/admin/PurchaseCountryCard";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import { useIsMobile } from "@/components/admin/useIsMobile";
 import { useUnansweredInquiryCount } from "@/components/admin/useUnansweredInquiryCount";
@@ -64,6 +65,7 @@ type CardId =
   | "pending"
   | "growth"
   | "countries"
+  | "purchase-countries"
   | "aws";
 
 const DEFAULT_LAYOUT: LayoutItem[] = [
@@ -77,6 +79,7 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "growth", x: 0, y: 16, w: 8, h: 6, minW: 4, minH: 4 },
   { i: "countries", x: 8, y: 16, w: 4, h: 6, minW: 3, minH: 4 },
   { i: "aws", x: 0, y: 22, w: 4, h: 3, minW: 3, minH: 3 },
+  { i: "purchase-countries", x: 4, y: 22, w: 8, h: 7, minW: 4, minH: 5 },
 ];
 const CARD_ORDER = DEFAULT_LAYOUT.map((l) => l.i as CardId);
 
@@ -1780,6 +1783,8 @@ const DashboardPage: React.FC = () => {
         );
       case "countries":
         return <CountriesCard countries={countries} loading={baseLoading} />;
+      case "purchase-countries":
+        return <PurchaseCountryCard fill />;
     }
   };
 

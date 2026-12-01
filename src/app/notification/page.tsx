@@ -32,7 +32,7 @@ const ellipsisStyle: React.CSSProperties = {
 };
 
 /** 상단 탭 — 전체 유저 발송 / 특정 유저 지정 발송 */
-type TopTab = "broadcast" | "direct";
+type TopTab = "broadcast" | "direct" | "history";
 
 type Mode = "general" | "audition" | "inquiry_prompt";
 
@@ -272,9 +272,11 @@ const NotificationPage: React.FC = () => {
         eyebrow="알림 발송"
         title="유저 알림 발송"
         subtitle={
-          isDirect
-            ? "검색으로 선택한 유저에게만 푸시 + 인앱 알림을 발송합니다."
-            : "전체 유저에게 푸시 + 인앱 알림을 동시에 발송합니다."
+          topTab === "history"
+            ? "관리자가 보낸 전체·개인 알림 기록을 최신순으로 확인합니다."
+            : isDirect
+              ? "검색으로 선택한 유저에게만 푸시 + 인앱 알림을 발송합니다."
+              : "전체 유저에게 푸시 + 인앱 알림을 동시에 발송합니다."
         }
       >
         {/* 상단 탭 */}
@@ -289,6 +291,7 @@ const NotificationPage: React.FC = () => {
           {[
             { key: "broadcast" as const, label: "전체 알림" },
             { key: "direct" as const, label: "개인 알림" },
+            { key: "history" as const, label: "발송 기록" },
           ].map((t) => {
             const on = topTab === t.key;
             return (
@@ -871,7 +874,7 @@ const NotificationPage: React.FC = () => {
           />
         </div>
         )}
-        <NotificationHistory refreshKey={historyKey} />
+        {topTab === "history" && <NotificationHistory refreshKey={historyKey} />}
       </PageShell>
 
       {confirmOpen && (

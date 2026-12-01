@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import GridLayout, { useContainerWidth } from "react-grid-layout";
-import type { Layout, LayoutItem } from "react-grid-layout";
+import GridLayout from "react-grid-layout";
+import type { Layout as LayoutItem } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import {
@@ -50,6 +50,11 @@ const DEFAULT_RANGE_DAYS = 60;
 
 /* ───────────────────────── 그리드 레이아웃 ───────────────────────── */
 
+/* react-grid-layout 1.x (monitor-smp 와 같은 버전).
+ * 2.x 는 드래그·리사이즈 중 위치를 ref 에만 두고 칸이 바뀔 때만 다시 그려서 카드가 칸 단위로 뚝뚝 끊겨 움직였다.
+ * 1.x 의 WidthProvider 는 React 19 에서 폭을 0 으로 잡아서, 폭은 useElementSize 로 직접 재서 넘긴다. */
+type Layout = LayoutItem[];
+
 const LAYOUT_KEY = "zigg-admin-dashboard-layout-v1";
 const GRID_COLS = 12;
 const ROW_H = 54;
@@ -78,7 +83,7 @@ const DEFAULT_LAYOUT: LayoutItem[] = [
   { i: "pending", x: 8, y: 8, w: 4, h: 8, minW: 3, minH: 4 },
   { i: "growth", x: 0, y: 16, w: 8, h: 6, minW: 4, minH: 4 },
   { i: "countries", x: 8, y: 16, w: 4, h: 6, minW: 3, minH: 4 },
-  { i: "aws", x: 0, y: 22, w: 4, h: 3, minW: 3, minH: 3 },
+  { i: "aws", x: 0, y: 22, w: 4, h: 3, minW: 2, minH: 2 },
   { i: "purchase-countries", x: 4, y: 22, w: 8, h: 7, minW: 4, minH: 5 },
 ];
 const CARD_ORDER = DEFAULT_LAYOUT.map((l) => l.i as CardId);
@@ -753,6 +758,7 @@ const AwsCostCard: React.FC<{ onGo: () => void }> = ({ onGo }) => {
         <div style={{ width: `${pct}%`, height: "100%", background: bar, borderRadius: 3 }} />
       </div>
       <div
+        className="zg-aws-sub"
         title={sub}
         style={{
           fontSize: 12,
@@ -1559,24 +1565,41 @@ const DashboardGrid: React.FC<{
   onLayoutChange: (l: Layout) => void;
   children: React.ReactNode;
 }> = ({ layout, editable, onLayoutChange, children }) => {
-  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+  // 폭만 잰다 (드래그 중 그리드 높이가 바뀌어도 다시 그리지 않게)
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      setWidth((prev) => (prev === w ? prev : w));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div
-      ref={containerRef}
-      className={`zg-dash${editable ? " is-editing" : ""}`}
-      style={{ width: "100%", minWidth: 0 }}
-    >
-      {mounted && width > 0 && (
-        <GridLayout
-          width={width}
-          layout={layout}
-          gridConfig={{ cols: GRID_COLS, rowHeight: ROW_H, margin: [GAP, GAP], containerPadding: [0, 0] }}
-          dragConfig={{ enabled: editable, cancel: "button, a, input, select, textarea" }}
-          resizeConfig={{ enabled: editable, handles: ["se"] }}
-          onLayoutChange={onLayoutChange}
-        >
-          {children}
-        </GridLayout>
+    <div ref={ref} className={`zg-dash${editable ? " is-editing" : ""}`} style={{ width: "100%", minWidth: 0 }}>
+      {width > 0 && (
+      <GridLayout
+        width={width}
+        layout={layout}
+        cols={GRID_COLS}
+        rowHeight={ROW_H}
+        margin={[GAP, GAP]}
+        containerPadding={[0, 0]}
+        compactType="vertical"
+        isDraggable={editable}
+        isResizable={editable}
+        resizeHandles={["se"]}
+        draggableCancel=".react-resizable-handle, button, a, input, select, textarea"
+        useCSSTransforms
+        onLayoutChange={onLayoutChange}
+      >
+        {children}
+      </GridLayout>
       )}
     </div>
   );
@@ -1793,6 +1816,8 @@ const DashboardPage: React.FC = () => {
   return (
     <AdminShell>
       <style>{`
+        /* AWS 비용 카드를 2칸 높이로 줄이면 금액·막대만 보이게 */
+        @container (max-height: 140px) { .zg-aws-sub { display: none; } }
         /* 편집 모드 드래그·리사이즈 (monitor-smp 대시보드와 같은 감각) */
         .zg-dash .react-grid-item {
           transition-duration: 180ms;

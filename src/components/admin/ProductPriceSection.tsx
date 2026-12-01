@@ -84,7 +84,7 @@ const ProductPriceSection: React.FC = () => {
   const bodyRows = Math.max(PLACEHOLDER_ROWS, rows.length);
 
   return (
-    <section style={{ ...adminCardStyle, padding: 20, marginTop: 24 }}>
+    <section style={{ ...adminCardStyle, padding: 20 }}>
       <div style={{ marginBottom: 14 }}>
         <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>상품 가격 (USD)</h3>
         <p style={{ fontSize: 12, color: "var(--admin-ink-3)", margin: "4px 0 0", lineHeight: 1.5 }}>

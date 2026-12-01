@@ -71,7 +71,7 @@ const NotificationHistory: React.FC<{ refreshKey: number }> = ({ refreshKey }) =
   const items = data?.items ?? [];
 
   return (
-    <div style={{ ...adminCardStyle, padding: "18px 22px", marginTop: 24 }}>
+    <div style={{ ...adminCardStyle, padding: "18px 22px" }}>
       <div
         style={{
           display: "flex",

@@ -119,7 +119,7 @@ const TicketPage: React.FC = () => {
   const ready = useAdminAuthGuard();
 
   // ── UI ───────────────────────────────────────────────
-  const [tab, setTab] = useState<"grant" | "pay">("grant");
+  const [tab, setTab] = useState<"grant" | "pay" | "price">("grant");
 
   // ── 지급 ─────────────────────────────────────────────
   const [searchNickname, setSearchNickname] = useState("");
@@ -249,8 +249,8 @@ const TicketPage: React.FC = () => {
     <AdminShell>
       <PageShell
         eyebrow="티켓 관리"
-        title="티켓 지급 · 결제내역"
-        subtitle="유저에게 티켓을 직접 지급하고, 결제(구매) 내역을 조회합니다."
+        title="티켓 지급 · 결제내역 · 상품 가격"
+        subtitle="유저에게 티켓을 직접 지급하고, 결제(구매) 내역과 상품 가격을 관리합니다."
       >
         {/* 서브탭 */}
         <div
@@ -264,6 +264,7 @@ const TicketPage: React.FC = () => {
           {[
             { key: "grant" as const, label: "티켓 지급" },
             { key: "pay" as const, label: "결제내역", count: purchaseContractError ? undefined : totalElements },
+            { key: "price" as const, label: "상품 가격" },
           ].map((t) => {
             const on = tab === t.key;
             return (
@@ -709,7 +710,7 @@ const TicketPage: React.FC = () => {
         )}
 
         {/* 상품 가격 (USD) — 대시보드 추정 매출 계산용 */}
-        <ProductPriceSection />
+        {tab === "price" && <ProductPriceSection />}
       </PageShell>
     </AdminShell>
   );

@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/apis/login";
 import { getStoredRole, homePathOf } from "@/components/admin/useAdminAuthGuard";
 import AuthShell, { authStyles as s } from "@/components/auth/AuthShell";
-import { currentSiteKind, TEACHER_ORIGIN } from "@/utils/siteHost";
+import { currentSiteKind, SiteKind, TEACHER_ORIGIN } from "@/utils/siteHost";
 
 // 관리자 로그인 — 이메일·비밀번호 (이메일로 가입한 강사 계정도 여기서 로그인)
 export default function AdminSignInPage() {
@@ -16,6 +16,11 @@ export default function AdminSignInPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  // teacher 도메인에선 강사 이메일 로그인으로 보여준다 (관리자 안내 없음).
+  // 도메인은 마운트 후에 알 수 있어 그 전엔 문구를 숨겨 자리만 잡는다 (관리자 문구가 번쩍이지 않게)
+  const [site, setSite] = useState<SiteKind | null>(null);
+  useEffect(() => setSite(currentSiteKind()), []);
+  const isTeacher = site === "teacher";
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -53,14 +58,18 @@ export default function AdminSignInPage() {
   };
 
   return (
-    <AuthShell badge="ADMIN CONSOLE">
+    <AuthShell badge={isTeacher ? "FOR TRAINERS" : "ADMIN CONSOLE"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={s.zmark} src="/auth/zigg-icon.webp" alt="" />
-      <div className={s.kick}>ZIGG ADMIN</div>
-      <h1 className={s.title}>
-        <span className={s.accent}>관리자</span> 로그인
-      </h1>
-      <p className={s.sub}>제공받은 이메일과 비밀번호로 로그인하세요.</p>
+      <div style={{ visibility: site === null ? "hidden" : "visible" }}>
+        <div className={s.kick}>{isTeacher ? "ZIGG TEACHER" : "ZIGG ADMIN"}</div>
+        <h1 className={s.title}>
+          <span className={s.accent}>{isTeacher ? "강사" : "관리자"}</span> {isTeacher ? "이메일 로그인" : "로그인"}
+        </h1>
+        <p className={s.sub}>
+          {isTeacher ? "이메일로 가입한 강사 계정으로 로그인하세요." : "제공받은 이메일과 비밀번호로 로그인하세요."}
+        </p>
+      </div>
 
       <form className={s.stack} onSubmit={handleLogin}>
         <label className={s.field}>
@@ -71,7 +80,7 @@ export default function AdminSignInPage() {
             name="email"
             value={form.email}
             onChange={handleChange}
-            placeholder="admin@achoom-zigg.com"
+            placeholder={isTeacher ? "example@email.com" : "admin@achoom-zigg.com"}
             autoComplete="email"
             required
           />
@@ -99,14 +108,14 @@ export default function AdminSignInPage() {
       </form>
 
       <div className={s.foot}>
-        <div>
-          강사이신가요?{" "}
+        <div style={{ visibility: site === null ? "hidden" : "visible" }}>
+          {isTeacher ? "카카오·Apple·Google 계정이신가요?" : "강사이신가요?"}{" "}
           <button type="button" className={s.link} onClick={() =>
               // cms 도메인은 관리자 전용 → 강사 로그인은 teacher 도메인으로
               currentSiteKind() === "cms" ? window.location.assign(`${TEACHER_ORIGIN}/signin`) : router.push("/signin")
             }
           >
-            강사 로그인 ›
+            {isTeacher ? "소셜 계정으로 로그인 ›" : "강사 로그인 ›"}
           </button>
         </div>
         <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)" }}>

@@ -158,7 +158,7 @@ export default function TrainerSignInPage() {
         <div>아직 강사가 아니신가요? 소셜 계정으로 로그인하면 바로 강사로 가입·신청할 수 있어요. ZIGG 앱 계정이 없어도 돼요.</div>
         <div>
           <button type="button" className={s.subtle} onClick={() => router.push("/admin-signin")}>
-            관리자 · 이메일 계정 로그인
+            이메일 계정으로 로그인
           </button>
         </div>
       </div>
@@ -211,12 +211,9 @@ function NoticeBox({ notice, onGo }: { notice: OAuthNotice; onGo: (path: string)
       return (
         <div className={`${s.notice} ${s.info}`}>
           <div>
-            관리자 계정은 소셜 로그인을 쓸 수 없어요.
-            <small>관리자 로그인에서 이메일로 로그인해주세요.</small>
+            강사 권한이 없는 계정이에요.
+            <small>강사 페이지는 강사 계정만 이용할 수 있어요.</small>
           </div>
-          <button type="button" className={s.noticeBtn} onClick={() => onGo("/admin-signin")}>
-            관리자 로그인으로 ›
-          </button>
         </div>
       );
   }

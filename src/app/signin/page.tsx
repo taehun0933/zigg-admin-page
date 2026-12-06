@@ -10,6 +10,7 @@ import AuthShell, {
   KakaoSymbol,
   authStyles as s,
 } from "@/components/auth/AuthShell";
+import OAuthLoading, { OAuthPlatform } from "@/components/auth/OAuthLoading";
 import FeedbackShowcase from "@/components/auth/FeedbackShowcase";
 import { getAppleIdToken, mountGoogleButton, startKakaoLogin } from "@/utils/socialLogin";
 import {
@@ -27,6 +28,8 @@ export default function TrainerSignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 소셜 로그인 진행 오버레이 (플랫폼 + 안내 문구)
+  const [loading, setLoading] = useState<{ platform: OAuthPlatform; message?: string } | null>(null);
 
   // 카카오 콜백 결과 안내 (?oauth=... / ?oauthError=...)
   useEffect(() => {
@@ -46,9 +49,11 @@ export default function TrainerSignInPage() {
     reset();
     try {
       setBusy(true);
+      setLoading({ platform: "KAKAO", message: "카카오 로그인 화면으로 이동하고 있어요.\n잠시만 기다려 주세요." });
       startKakaoLogin();
     } catch (err) {
       setBusy(false);
+      setLoading(null);
       setError(errorMessageOf(err, "카카오 로그인에 실패했어요."));
     }
   };
@@ -56,6 +61,7 @@ export default function TrainerSignInPage() {
   // 애플·구글 공통: id_token → 백엔드 로그인 → 결과별 이동/안내
   const loginWithIdToken = useCallback(
     async (platform: "APPLE" | "GOOGLE", idToken: string) => {
+      setLoading({ platform });
       const result = await authService.oauthLogin({ platform, idToken });
       const next = nextPathAfterOAuth(result);
       if (next.loggedIn) {
@@ -71,6 +77,7 @@ export default function TrainerSignInPage() {
   const handleApple = async () => {
     reset();
     setBusy(true);
+    setLoading({ platform: "APPLE", message: "열린 Apple 로그인 창에서 계속해 주세요." });
     try {
       const idToken = await getAppleIdToken();
       if (!idToken) return; // 팝업 닫음
@@ -79,6 +86,7 @@ export default function TrainerSignInPage() {
       setError(errorMessageOf(err, "Apple 로그인에 실패했어요."));
     } finally {
       setBusy(false);
+      setLoading(null);
     }
   };
 
@@ -97,6 +105,7 @@ export default function TrainerSignInPage() {
         setError(errorMessageOf(err, "Google 로그인에 실패했어요."));
       } finally {
         setBusy(false);
+        setLoading(null);
       }
     })
       .then(() => setGoogleReady(true))
@@ -153,6 +162,7 @@ export default function TrainerSignInPage() {
         {info && <div className={`${s.notice} ${s.info}`}>{info}</div>}
         {notice && <NoticeBox notice={notice} onGo={(path) => router.push(path)} />}
       </div>
+      {loading && <OAuthLoading platform={loading.platform} message={loading.message} overlay />}
 
       <div className={s.foot}>
         <div>아직 강사가 아니신가요? 소셜 계정으로 로그인하면 바로 강사로 가입·신청할 수 있어요. ZIGG 앱 계정이 없어도 돼요.</div>

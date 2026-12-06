@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import ServerToggle from "@/components/admin/ServerToggle";
-import AdminIcon from "@/components/admin/AdminIcon";
+import AuthShell, { authStyles as s } from "@/components/auth/AuthShell";
 import {
   applyTrainer,
   applyTrainerAsUser,
@@ -101,548 +100,177 @@ export default function TrainerApplyPage() {
   };
 
   return (
-    <PublicShell>
-      <Card>
-        {stage === "pending" ? (
-          <TrainerStatus
-            tone="pending"
-            sub={
-              social
-                ? "관리자 승인 후 같은 카카오·Apple 계정으로 로그인하면 트레이너 화면이 열려요."
-                : undefined
-            }
-            onBack={() => router.push("/signin")}
-            backLabel="로그인 화면으로"
-          />
-        ) : (
-          <>
-            <CardHeader
-              eyebrow={social ? "트레이너 전환 신청" : "트레이너 발급 신청"}
-              title="트레이너로 활동하기"
-              sub={
-                social
-                  ? "지금 로그인한 ZIGG 앱 계정 그대로 트레이너로 전환돼요. 관리자 승인 후 활동을 시작할 수 있어요."
-                  : "로그인에 사용할 이메일과 비밀번호를 등록하면 관리자 승인 후 활동을 시작할 수 있어요."
-              }
-            />
-            {rejectedReason !== null && (
-              <div
-                style={{
-                  marginBottom: 14,
-                  padding: "10px 12px",
-                  background: "#ffeaea",
-                  color: "#cc3333",
-                  border: "1px solid #f9d3d3",
-                  borderRadius: 8,
-                  fontSize: 12,
-                  lineHeight: 1.5,
-                }}
-              >
-                이전 신청이 반려되었어요.{rejectedReason ? ` 사유: ${rejectedReason}` : ""} 보완 후 다시 신청해주세요.
+    <AuthShell badge="FOR TRAINERS">
+      {stage === "pending" ? (
+        <TrainerPending
+          sub={
+            social
+              ? "관리자 승인 후 같은 카카오·Apple·Google 계정으로 로그인하면 강사 화면이 열려요."
+              : "관리자 승인 후 등록한 이메일로 로그인할 수 있어요."
+          }
+          onBack={() => router.push("/signin")}
+        />
+      ) : (
+        <>
+          <img className={s.zmark} src="/auth/zigg-icon.webp" alt="" />
+          <div className={s.kick}>{social ? "TRAINER APPLY" : "TRAINER SIGN UP"}</div>
+          <h1 className={s.title}>
+            <span className={s.accent}>트레이너</span>로 활동하기
+          </h1>
+          <p className={s.sub}>
+            {social
+              ? "지금 로그인한 ZIGG 계정 그대로 트레이너로 전환돼요. 관리자 승인 후 활동을 시작할 수 있어요."
+              : "로그인에 사용할 이메일과 비밀번호를 등록하면 관리자 승인 후 활동을 시작할 수 있어요."}
+          </p>
+
+          {rejectedReason !== null && (
+            <div className={`${s.notice} ${s.warn}`} style={{ marginBottom: 16 }}>
+              <div>
+                이전 신청이 반려되었어요.
+                <small>{rejectedReason ? `사유: ${rejectedReason} · ` : ""}보완 후 다시 신청해주세요.</small>
               </div>
-            )}
-            <form
-              onSubmit={submit}
-              style={{ display: "flex", flexDirection: "column", gap: 14 }}
-            >
-              {social && (
-                <div>
-                  <Field label="결과 받을 이메일">
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="trainer@example.com"
-                      style={inputStyle}
-                      autoComplete="email"
-                      required
-                    />
-                  </Field>
-                  <div style={{ fontSize: 11.5, color: "var(--admin-ink-3)", marginTop: 6, lineHeight: 1.5 }}>
-                    승인·반려 결과를 이 주소로 보내드려요. 로그인은 지금 쓰신 소셜 계정으로 해요.
-                  </div>
-                </div>
-              )}
-              {!social && (
-                <>
-              <Field label="이메일 (로그인 아이디)">
+            </div>
+          )}
+
+          <form className={s.stack} onSubmit={submit} style={{ textAlign: "left" }}>
+            {social ? (
+              <label className={s.field}>
+                <span>결과 받을 이메일</span>
                 <input
+                  className={s.input}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="trainer@example.com"
-                  style={inputStyle}
                   autoComplete="email"
                   required
                 />
-              </Field>
-              <Field label="비밀번호">
-                <input
-                  type="password"
-                  value={pw}
-                  onChange={(e) => setPw(e.target.value)}
-                  placeholder="비밀번호 (8자 이상)"
-                  style={inputStyle}
-                  autoComplete="new-password"
-                  required
-                />
-              </Field>
-              <div>
-                <Field label="비밀번호 확인">
+                <Hint>승인·반려 결과를 이 주소로 보내드려요. 로그인은 지금 쓰신 소셜 계정으로 해요.</Hint>
+              </label>
+            ) : (
+              <>
+                <label className={s.field}>
+                  <span>이메일 (로그인 아이디)</span>
                   <input
+                    className={s.input}
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="trainer@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </label>
+                <label className={s.field}>
+                  <span>비밀번호</span>
+                  <input
+                    className={s.input}
+                    type="password"
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    placeholder="비밀번호 (8자 이상)"
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
+                <label className={s.field}>
+                  <span>비밀번호 확인</span>
+                  <input
+                    className={s.input}
                     type="password"
                     value={pw2}
                     onChange={(e) => setPw2(e.target.value)}
                     placeholder="비밀번호 다시 입력"
-                    style={{
-                      ...inputStyle,
-                      borderColor: pwMismatch
-                        ? "#cc3333"
-                        : "var(--admin-border)",
-                    }}
                     autoComplete="new-password"
+                    style={pwMismatch ? { borderColor: "#ff8a82" } : undefined}
                     required
                   />
-                </Field>
-                {pwMismatch && (
-                  <div
-                    style={{
-                      fontSize: 11.5,
-                      color: "#cc3333",
-                      fontWeight: 600,
-                      marginTop: 6,
-                    }}
-                  >
-                    비밀번호가 일치하지 않아요.
-                  </div>
-                )}
-              </div>
+                  {/* 불일치 안내 자리 (높이 고정) */}
+                  <Hint error={pwMismatch}>{pwMismatch ? "비밀번호가 일치하지 않아요." : ""}</Hint>
+                </label>
+              </>
+            )}
 
-                </>
-              )}
-
-              {/* 프로필 사진 (선택, 0~5장) */}
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 6 }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: "var(--admin-ink-2)",
-                    }}
-                  >
-                    프로필 사진 <span style={{ color: "var(--admin-ink-3)", fontWeight: 500 }}>(선택)</span>
-                  </span>
-                  <span style={{ fontSize: 11, color: "var(--admin-ink-3)" }}>
-                    0~5장
-                  </span>
-                </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(3, 1fr)",
-                    gap: 8,
-                  }}
-                >
-                  {photos.map((p, i) => (
-                    <PhotoTile
-                      key={i}
-                      src={p.url}
-                      idx={i}
-                      onRemove={removePhoto}
-                    />
-                  ))}
-                  {photos.length < 5 && (
-                    <AddTile onPick={pickPhotos} count={photos.length} />
-                  )}
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "var(--admin-ink-3)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: "50%",
-                      background: "var(--admin-ink-3)",
-                    }}
-                  />
-                  {photos.length > 0
-                    ? `${photos.length}장 등록됨`
-                    : "등록하지 않으면 기본 프로필이 적용돼요"}
-                </div>
-              </div>
-
-              {error && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    background: "#ffeaea",
-                    color: "#cc3333",
-                    border: "1px solid #f9d3d3",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                >
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                style={primaryBtn(!canSubmit)}
-              >
-                <AdminIcon name="award" size={16} opacity={0.95} />
-                {submitting ? "신청 중…" : "신청하기"}
-              </button>
-            </form>
-
-            <div
-              style={{
-                marginTop: 20,
-                paddingTop: 16,
-                borderTop: "1px solid var(--admin-border)",
-                textAlign: "center",
-              }}
-            >
-              <span style={{ fontSize: 13, color: "var(--admin-ink-2)" }}>
-                이미 발급받으셨나요?{" "}
+            {/* 프로필 사진 (선택, 0~5장) */}
+            <div className={s.field}>
+              <span style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>
+                  프로필 사진 <span style={{ fontWeight: 500, opacity: 0.7 }}>(선택)</span>
+                </span>
+                <span style={{ fontWeight: 600, opacity: 0.7 }}>{photos.length}/5</span>
               </span>
-              <button
-                type="button"
-                onClick={() => router.push("/signin")}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: "var(--admin-blue)",
-                  background: "transparent",
-                }}
-              >
-                로그인하기
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+                {photos.map((p, i) => (
+                  <PhotoTile key={i} src={p.url} idx={i} onRemove={removePhoto} />
+                ))}
+                {photos.length < 5 && <AddTile onPick={pickPhotos} />}
+              </div>
+              <Hint>{photos.length > 0 ? "첫 번째 사진이 대표로 쓰여요." : "등록하지 않으면 기본 프로필이 적용돼요."}</Hint>
+            </div>
+
+            {error && <div className={`${s.notice} ${s.error}`}>{error}</div>}
+
+            <button type="submit" className={s.primary} disabled={!canSubmit}>
+              {submitting ? "신청 중…" : "신청하기"}
+            </button>
+          </form>
+
+          <div className={s.foot}>
+            <div>
+              이미 승인받으셨나요?{" "}
+              <button type="button" className={s.link} onClick={() => router.push("/signin")}>
+                로그인하기 ›
               </button>
             </div>
-          </>
-        )}
-      </Card>
-    </PublicShell>
+          </div>
+        </>
+      )}
+    </AuthShell>
   );
 }
 
-/* ── 승인 대기/결과 상태 ── */
-function TrainerStatus({
-  tone = "pending",
-  sub,
-  onBack,
-  backLabel,
-}: {
-  tone?: "pending" | "approved" | "rejected";
-  sub?: string;
-  onBack: () => void;
-  backLabel?: string;
-}) {
-  const cfg = {
-    pending: {
-      icon: "contact_support",
-      tint: "var(--admin-warn-tint)",
-      ring: "var(--admin-warn)",
-      title: "현재 승인 중입니다!",
-      sub: "관리자 승인 후 등록한 이메일로 로그인할 수 있어요.",
-    },
-    approved: {
-      icon: "gradient_check",
-      tint: "var(--admin-good-tint)",
-      ring: "var(--admin-good)",
-      title: "발급이 승인되었어요!",
-      sub: "이제 등록한 이메일·비밀번호로 로그인할 수 있어요.",
-    },
-    rejected: {
-      icon: "contact_support",
-      tint: "var(--admin-warn-tint)",
-      ring: "var(--admin-warn)",
-      title: "신청이 반려되었어요",
-      sub: "관리자 검토 결과 보완이 필요해요. 다시 신청해주세요.",
-    },
-  }[tone];
-
+/* ── 신청 접수 (승인 대기) ── */
+function TrainerPending({ sub, onBack }: { sub: string; onBack: () => void }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        textAlign: "center",
-      }}
-    >
-      <div
-        style={{
-          width: 96,
-          height: 96,
-          borderRadius: "50%",
-          background: cfg.tint,
-          display: "grid",
-          placeItems: "center",
-          marginBottom: 22,
-        }}
-      >
-        <AdminIcon name={cfg.icon} size={48} />
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div className={s.oauthOrbit}>
+        <div className={s.oauthGlow} />
+        <img className={s.oauthLogo} src="/auth/zigg-icon.webp" alt="" />
+        <span className={s.oauthBadge} style={{ background: "#ffb547" }}>
+          <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="#1a1030" strokeWidth="2.6" strokeLinecap="round">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
+        </span>
       </div>
-      <h1
-        style={{
-          fontSize: 22,
-          fontWeight: 700,
-          letterSpacing: -0.4,
-          margin: 0,
-        }}
-      >
-        {cfg.title}
+      <div className={s.kick}>APPLICATION RECEIVED</div>
+      <h1 className={s.title}>
+        <span className={s.accent}>승인</span> 대기 중이에요
       </h1>
-      <p
-        style={{
-          fontSize: 13.5,
-          lineHeight: 1.6,
-          color: "var(--admin-ink-2)",
-          margin: "10px 0 0",
-          maxWidth: 300,
-        }}
-      >
-        {sub ?? cfg.sub}
-      </p>
-      {tone === "pending" && (
-        <div
-          style={{
-            marginTop: 22,
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "12px 14px",
-            borderRadius: 10,
-            background: cfg.tint,
-            color: "#b06a00",
-            fontSize: 12.5,
-            fontWeight: 600,
-            textAlign: "left",
-          }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: cfg.ring,
-              flexShrink: 0,
-            }}
-          />
+      <p className={s.sub}>{sub}</p>
+      <div className={`${s.notice} ${s.warn}`} style={{ width: "100%" }}>
+        <div>
           심사는 보통 1~2 영업일 이내에 완료돼요.
+          <small>결과는 입력하신 이메일로 안내드려요.</small>
         </div>
-      )}
-      <button
-        type="button"
-        onClick={onBack}
-        style={{
-          marginTop: 24,
-          height: 44,
-          width: "100%",
-          borderRadius: 10,
-          background: "#fff",
-          border: "1px solid var(--admin-border)",
-          color: "var(--admin-ink)",
-          fontWeight: 600,
-          fontSize: 14,
-        }}
-      >
-        {backLabel ?? "로그인 화면으로"}
+      </div>
+      <button type="button" className={s.primary} onClick={onBack} style={{ width: "100%", marginTop: 18 }}>
+        로그인 화면으로
       </button>
     </div>
   );
 }
 
-/* ── 공통 프리미티브 (signin/page.tsx 토큰 그대로) ── */
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  height: 42,
-  borderRadius: 10,
-  border: "1px solid var(--admin-border)",
-  background: "#fff",
-  padding: "0 12px",
-  fontSize: 14,
-  outline: "none",
-  color: "var(--admin-ink)",
-};
-
-const primaryBtn = (disabled: boolean): React.CSSProperties => ({
-  marginTop: 6,
-  height: 44,
-  borderRadius: 10,
-  background: disabled ? "#c4c4cc" : "var(--admin-blue)",
-  color: "#fff",
-  fontWeight: 700,
-  fontSize: 14,
-  cursor: disabled ? "not-allowed" : "pointer",
-  transition: "background .15s",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 7,
-});
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span
-        style={{ fontSize: 12, fontWeight: 600, color: "var(--admin-ink-2)" }}
-      >
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-function CardHeader({
-  eyebrow,
-  title,
-  sub,
-}: {
-  eyebrow: string;
-  title: string;
-  sub: string;
-}) {
-  return (
-    <div style={{ marginBottom: 24 }}>
-      <div
-        style={{
-          fontSize: 12,
-          color: "var(--admin-ink-3)",
-          fontWeight: 600,
-          letterSpacing: 0.4,
-          textTransform: "uppercase",
-        }}
-      >
-        {eyebrow}
-      </div>
-      <h1
-        style={{
-          fontSize: 22,
-          fontWeight: 700,
-          margin: "8px 0 0",
-          letterSpacing: -0.4,
-        }}
-      >
-        {title}
-      </h1>
-      <p
-        style={{
-          fontSize: 13,
-          color: "var(--admin-ink-2)",
-          margin: "6px 0 0",
-        }}
-      >
-        {sub}
-      </p>
-    </div>
-  );
-}
-
-function PublicShell({ children }: { children: React.ReactNode }) {
+function Hint({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
   return (
     <div
       style={{
-        minHeight: "100vh",
-        background: "var(--admin-bg)",
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      <header
-        style={{
-          height: "var(--admin-topbar-h)",
-          padding: "0 24px",
-          background: "#fff",
-          borderBottom: "1px solid var(--admin-border)",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        <img
-          src="/zigg-logo.png"
-          alt="ZIGG"
-          width={32}
-          height={32}
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 9,
-            objectFit: "cover",
-            boxShadow: "0 1px 2px rgba(0,0,0,.08)",
-          }}
-        />
-        <div
-          style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}
-        >
-          <span style={{ fontWeight: 700, fontSize: 14 }}>ZIGG Admin</span>
-          <span
-            style={{
-              fontSize: 11,
-              color: "var(--admin-ink-3)",
-              fontWeight: 500,
-            }}
-          >
-            X GODITION
-          </span>
-        </div>
-        <div style={{ flex: 1 }} />
-        <ServerToggle />
-      </header>
-      <main
-        style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "center",
-          padding: "56px 24px 80px",
-        }}
-      >
-        {children}
-      </main>
-    </div>
-  );
-}
-
-function Card({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        width: "100%",
-        maxWidth: 380,
-        background: "#fff",
-        border: "1px solid var(--admin-border)",
-        borderRadius: 16,
-        padding: 32,
-        boxShadow: "0 4px 12px rgba(0,0,0,.04)",
+        minHeight: 18,
+        fontSize: 12,
+        lineHeight: 1.5,
+        fontWeight: 500,
+        color: error ? "#ff8a82" : "rgba(255,255,255,.5)",
+        wordBreak: "keep-all",
       }}
     >
       {children}
@@ -650,49 +278,33 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-function PhotoTile({
-  src,
-  idx,
-  onRemove,
-}: {
-  src: string;
-  idx: number;
-  onRemove: (i: number) => void;
-}) {
+function PhotoTile({ src, idx, onRemove }: { src: string; idx: number; onRemove: (i: number) => void }) {
   return (
     <div
       style={{
         position: "relative",
         aspectRatio: "1 / 1",
-        borderRadius: 12,
+        borderRadius: 14,
         overflow: "hidden",
-        background: "var(--admin-border)",
+        background: "rgba(255,255,255,.06)",
+        border: "1px solid rgba(255,255,255,.14)",
       }}
     >
-      <img
-        src={src}
-        alt=""
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          display: "block",
-        }}
-      />
+      <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       <span
         style={{
           position: "absolute",
           bottom: 6,
           left: 6,
-          fontSize: 10,
+          fontSize: 10.5,
           fontWeight: 700,
           color: "#fff",
-          background: "rgba(0,0,0,.5)",
-          padding: "2px 7px",
+          background: idx === 0 ? "linear-gradient(100deg, #8a38f5, #2f8cf0)" : "rgba(0,0,0,.55)",
+          padding: "2px 8px",
           borderRadius: 999,
         }}
       >
-        {idx + 1}
+        {idx === 0 ? "대표" : idx + 1}
       </span>
       <button
         type="button"
@@ -705,7 +317,7 @@ function PhotoTile({
           width: 22,
           height: 22,
           borderRadius: "50%",
-          background: "rgba(0,0,0,.55)",
+          background: "rgba(0,0,0,.6)",
           color: "#fff",
           fontSize: 13,
           lineHeight: 1,
@@ -719,39 +331,29 @@ function PhotoTile({
   );
 }
 
-function AddTile({
-  onPick,
-  count,
-}: {
-  onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  count: number;
-}) {
+function AddTile({ onPick }: { onPick: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <label
       style={{
         aspectRatio: "1 / 1",
-        borderRadius: 12,
-        border: "1.5px dashed #d7d7dc",
-        background: "#fafafc",
+        borderRadius: 14,
+        border: "1.5px dashed rgba(255,255,255,.25)",
+        background: "rgba(255,255,255,.04)",
         cursor: "pointer",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 5,
-        color: "var(--admin-ink-3)",
+        gap: 6,
+        color: "rgba(255,255,255,.7)",
       }}
     >
-      <AdminIcon name="camera" size={24} opacity={0.5} />
-      <span style={{ fontSize: 11, fontWeight: 700 }}>사진 추가</span>
-      <span style={{ fontSize: 10, fontWeight: 600 }}>{count}/5</span>
-      <input
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={onPick}
-        style={{ display: "none" }}
-      />
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+        <circle cx="12" cy="13" r="3.5" />
+      </svg>
+      <span style={{ fontSize: 11.5, fontWeight: 700 }}>사진 추가</span>
+      <input type="file" accept="image/*" multiple onChange={onPick} style={{ display: "none" }} />
     </label>
   );
 }

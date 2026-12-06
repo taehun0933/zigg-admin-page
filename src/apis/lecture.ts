@@ -44,13 +44,39 @@ export interface LectureWeek {
   weekNo: number; // 1부터
   title: string;
   description: string | null;
+  // 트레이너 본인·관리자 클래스 상세에서만 채워짐 (목록·공개 응답은 null)
+  references?: LectureReference[] | null;
+}
+
+// 주차별 레퍼런스 입력값: 업로드 영상(videoId) 또는 유튜브 링크(youtubeUrl) 중 하나
+export interface LectureReferenceInput {
+  title: string;
+  videoId?: number | null;
+  youtubeUrl?: string | null;
+  // 화면 미리보기용 (요청엔 안 보냄)
+  previewUrl?: string | null;
 }
 
 // 주차 입력값. 순서 = 리스트 순서 (첫 번째가 1주차)
 export interface LectureWeekInput {
   title: string;
   description: string | null;
+  // 신청·재신청 때만 사용 (선택, 최대 MAX_WEEK_REFERENCES 개). 관리자 승인 요청엔 안 보냄
+  references?: LectureReferenceInput[];
 }
+
+export const MAX_WEEK_REFERENCES = 3;
+
+// youtube.com/watch?v=, youtu.be/, youtube.com/shorts|embed|live/ — 백엔드 검증과 같은 규칙
+const YOUTUBE_ID_REGEX =
+  /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/;
+
+export const youtubeIdOf = (url: string): string | null => YOUTUBE_ID_REGEX.exec(url.trim())?.[1] ?? null;
+
+export const youtubeThumbnailOf = (url: string): string | null => {
+  const id = youtubeIdOf(url);
+  return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : null;
+};
 
 export interface Lecture {
   lectureId: number;
@@ -176,7 +202,9 @@ export async function updateLecture(
 export interface LectureReference {
   referenceId: number;
   title: string;
-  video: LectureVideo;
+  // 업로드 영상이면 video, 유튜브 링크면 youtubeUrl
+  video: LectureVideo | null;
+  youtubeUrl: string | null;
   createAt: string;
 }
 
@@ -197,7 +225,7 @@ export async function getLectureWeeks(lectureId: number): Promise<LectureWeekDet
 export async function addLectureReference(
   lectureId: number,
   weekId: number,
-  req: { title: string; videoId: number }
+  req: { title: string; videoId?: number; youtubeUrl?: string }
 ): Promise<LectureWeekDetail> {
   try {
     const { data } = await apiClient.post<LectureWeekDetail>(

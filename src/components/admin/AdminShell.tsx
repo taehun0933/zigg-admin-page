@@ -10,6 +10,7 @@ import { usePendingTrainerCount } from "./usePendingTrainerCount";
 import { usePendingLectureCount } from "./usePendingLectureCount";
 import { useIsMobile } from "./useIsMobile";
 import { getStoredRole, homePathOf } from "./useAdminAuthGuard";
+import { TRAINER_PROFILE_UPDATED_EVENT, TrainerProfile, getMyTrainerProfile } from "@/apis/trainer";
 
 interface NavItem {
   id: string;
@@ -43,6 +44,7 @@ const SYSTEM_NAV: NavItem[] = [
 // 트레이너 로그인 시 메뉴 (관리자 메뉴는 노출하지 않음)
 const TRAINER_NAV: NavItem[] = [
   { id: "myLectures", label: "내 클래스", icon: "video", path: "/my-class" },
+  { id: "myProfile", label: "내 정보", icon: "person", activeIcon: "person_activated", path: "/my-profile" },
 ];
 
 const SIDEBAR_KEY = "admin_sidebar_collapsed";
@@ -103,6 +105,22 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
     }
   }, []);
 
+  // 트레이너: 사이드바에 JWT sub(소셜 ID 숫자) 대신 닉네임·대표 사진 표시. 내 정보 저장 시 이벤트로 갱신
+  const [trainerProfile, setTrainerProfile] = useState<TrainerProfile | null>(null);
+  useEffect(() => {
+    if (!isTrainer) return;
+    let alive = true;
+    getMyTrainerProfile()
+      .then((p) => alive && setTrainerProfile(p))
+      .catch(() => {});
+    const onUpdated = (e: Event) => setTrainerProfile((e as CustomEvent<TrainerProfile>).detail);
+    window.addEventListener(TRAINER_PROFILE_UPDATED_EVENT, onUpdated);
+    return () => {
+      alive = false;
+      window.removeEventListener(TRAINER_PROFILE_UPDATED_EVENT, onUpdated);
+    };
+  }, [isTrainer]);
+
   const ROLE_LABEL: Record<string, string> = {
     ADMIN: "관리자",
     TRAINER: "트레이너",
@@ -112,7 +130,11 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
   const roleText = account.role
     ? ROLE_LABEL[account.role] ?? account.role
     : "계정";
-  const avatarText = (account.email || "AD").slice(0, 2).toUpperCase();
+  const avatarText = (trainerProfile?.nickname || account.email || "AD").slice(0, 2).toUpperCase();
+  const avatarImage = trainerProfile?.profileImages[0]?.url ?? null;
+  const accountSub = isTrainer
+    ? trainerProfile?.nickname || trainerProfile?.accountEmail || account.email
+    : account.email;
 
   // 라우트 이동 시 모바일 드로어 닫기
   useEffect(() => {
@@ -435,9 +457,16 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                 justifyContent: "center",
                 fontWeight: 600,
                 fontSize: 12,
+                flexShrink: 0,
+                overflow: "hidden",
               }}
             >
-              {avatarText}
+              {avatarImage ? (
+                 
+                <img src={avatarImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : (
+                avatarText
+              )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2, minWidth: 0 }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>{roleText}</span>
@@ -449,9 +478,9 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
                 }}
-                title={account.email || undefined}
+                title={accountSub || undefined}
               >
-                {account.email || "-"}
+                {accountSub || "-"}
               </span>
             </div>
           </div>

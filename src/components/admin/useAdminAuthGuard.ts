@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { isRoleAllowedOnSite } from "@/utils/siteHost";
 
 export type AdminRole = "ADMIN" | "TRAINER";
 
@@ -32,9 +33,9 @@ export function useAdminAuthGuard(allow: AdminRole = "ADMIN") {
       router.replace(signinPath);
       return;
     }
-    // 관리자·트레이너가 아닌 role 이 저장돼 있으면(이전 버전 로그인 등) 로그아웃 처리
+    // 이 도메인에서 허용되지 않는 role(cms=ADMIN, teacher=TRAINER)이면 로그아웃 처리
     const rawRole = localStorage.getItem("role");
-    if (rawRole && rawRole !== "ADMIN" && rawRole !== "TRAINER") {
+    if (rawRole && !isRoleAllowedOnSite(rawRole)) {
       localStorage.removeItem("token");
       localStorage.removeItem("role");
       setIsLoggedIn(false);

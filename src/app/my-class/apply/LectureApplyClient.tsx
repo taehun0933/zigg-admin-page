@@ -50,7 +50,7 @@ const LectureApplyClient: React.FC<{ lectureId: number | null }> = ({ lectureId 
   const [endDate, setEndDate] = useState("");
   const [images, setImages] = useState<UploadedMedia[]>([]);
   const [videos, setVideos] = useState<UploadedMedia[]>([]);
-  const [weeks, setWeeks] = useState<LectureWeekInput[]>([{ title: "", description: null }]);
+  const [weeks, setWeeks] = useState<LectureWeekInput[]>([{ title: "", description: null, references: [] }]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,20 @@ const LectureApplyClient: React.FC<{ lectureId: number | null }> = ({ lectureId 
         setEndDate(l.endDate ?? "");
         setImages(l.images.map((i) => ({ id: i.imageId, url: i.url })));
         setVideos(l.introVideos.map((v) => ({ id: v.videoId, url: v.url })));
-        if (l.weeks.length > 0) setWeeks(l.weeks.map((w) => ({ title: w.title, description: w.description })));
+        if (l.weeks.length > 0) {
+          setWeeks(
+            l.weeks.map((w) => ({
+              title: w.title,
+              description: w.description,
+              references: (w.references ?? []).map((r) => ({
+                title: r.title,
+                videoId: r.video?.videoId ?? null,
+                youtubeUrl: r.youtubeUrl,
+                previewUrl: r.video?.url ?? null,
+              })),
+            }))
+          );
+        }
         setRejectReason(l.status === "REJECTED" ? l.rejectReason : null);
       } catch (err) {
         console.error(err);
@@ -163,7 +176,7 @@ const LectureApplyClient: React.FC<{ lectureId: number | null }> = ({ lectureId 
       endDate: operationType === "SEASON" ? endDate : null,
       imageIds: images.map((i) => i.id),
       videoIds: videos.map((v) => v.id),
-      weeks: normalizeWeeks(weeks),
+      weeks: normalizeWeeks(weeks, true),
     };
     try {
       if (lectureId !== null) await updateLecture(lectureId, req);
@@ -237,7 +250,7 @@ const LectureApplyClient: React.FC<{ lectureId: number | null }> = ({ lectureId 
             </Field>
 
             <Field label="주차 구성 (승인 후에는 변경할 수 없어요)">
-              <LectureWeeksEditor value={weeks} onChange={setWeeks} />
+              <LectureWeeksEditor value={weeks} onChange={setWeeks} referenceMode="edit" />
             </Field>
 
             <Field label="장르">

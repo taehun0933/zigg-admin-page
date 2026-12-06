@@ -145,3 +145,52 @@ export async function rejectTrainerApplication(
     throw handleApiError(error);
   }
 }
+
+/* ===== 강사 — 내 정보 ===== */
+
+export interface TrainerProfileImage {
+  imageId: number;
+  url: string;
+}
+
+export interface TrainerProfile {
+  userId: number;
+  nickname: string | null; // 앱 닉네임 (앱 가입 전이면 null)
+  accountEmail: string | null; // 로그인 계정 이메일 (소셜은 null 일 수 있음)
+  contactEmail: string | null; // 안내 메일 받을 주소
+  intro: string | null;
+  profileImages: TrainerProfileImage[]; // 첫 번째가 대표
+}
+
+export interface TrainerProfileUpdateRequest {
+  contactEmail: string | null;
+  intro: string | null;
+  profileImageIds: number[];
+}
+
+export const MAX_TRAINER_PROFILE_IMAGES = 5;
+export const MAX_TRAINER_INTRO = 2000;
+
+// 사이드바 등에 저장 완료를 알리는 이벤트
+export const TRAINER_PROFILE_UPDATED_EVENT = "trainer-profile-updated";
+
+export async function getMyTrainerProfile(): Promise<TrainerProfile> {
+  try {
+    const { data } = await apiClient.get<TrainerProfile>("/trainer/me");
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function updateMyTrainerProfile(req: TrainerProfileUpdateRequest): Promise<TrainerProfile> {
+  try {
+    const { data } = await apiClient.patch<TrainerProfile>("/trainer/me", req);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(TRAINER_PROFILE_UPDATED_EVENT, { detail: data }));
+    }
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}

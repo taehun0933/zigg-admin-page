@@ -69,7 +69,19 @@ const LectureReviewClient: React.FC<{ lectureId: number }> = ({ lectureId }) => 
         setImageIds(l.images.map((i) => i.imageId));
         setThumbnailId(l.images[0]?.imageId ?? null);
         setVideoIds(l.introVideos.map((v) => v.videoId));
-        setWeeks(l.weeks.map((w) => ({ title: w.title, description: w.description })));
+        // 레퍼런스는 보기 전용 (승인 요청엔 주차 제목·내용만 보낸다)
+        setWeeks(
+          l.weeks.map((w) => ({
+            title: w.title,
+            description: w.description,
+            references: (w.references ?? []).map((r) => ({
+              title: r.title,
+              videoId: r.video?.videoId ?? null,
+              youtubeUrl: r.youtubeUrl,
+              previewUrl: r.video?.url ?? null,
+            })),
+          }))
+        );
       } catch (err) {
         console.error(err);
         setLecture(null);
@@ -343,7 +355,7 @@ const LectureReviewClient: React.FC<{ lectureId: number }> = ({ lectureId }) => 
                 </Field>
 
                 <Field label="주차 구성 · 승인 후에는 변경할 수 없어요">
-                  <LectureWeeksEditor value={weeks} onChange={setWeeks} disabled={!pending} />
+                  <LectureWeeksEditor value={weeks} onChange={setWeeks} disabled={!pending} referenceMode="view" />
                 </Field>
 
                 {error && <div style={{ fontSize: 13, color: "var(--admin-red-ink)" }}>{error}</div>}

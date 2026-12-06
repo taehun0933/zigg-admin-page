@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/apis/login";
 import { getStoredRole, homePathOf } from "@/components/admin/useAdminAuthGuard";
 import AuthShell, { authStyles as s } from "@/components/auth/AuthShell";
+import { currentSiteKind, TEACHER_ORIGIN } from "@/utils/siteHost";
 
 // 관리자 로그인 — 이메일·비밀번호 (이메일로 가입한 강사 계정도 여기서 로그인)
 export default function AdminSignInPage() {
@@ -100,7 +101,11 @@ export default function AdminSignInPage() {
       <div className={s.foot}>
         <div>
           강사이신가요?{" "}
-          <button type="button" className={s.link} onClick={() => router.push("/signin")}>
+          <button type="button" className={s.link} onClick={() =>
+              // cms 도메인은 관리자 전용 → 강사 로그인은 teacher 도메인으로
+              currentSiteKind() === "cms" ? window.location.assign(`${TEACHER_ORIGIN}/signin`) : router.push("/signin")
+            }
+          >
             강사 로그인 ›
           </button>
         </div>

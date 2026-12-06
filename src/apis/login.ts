@@ -1,6 +1,7 @@
 import { handleApiError } from "@/utils/apiError";
 import { getApiBaseUrl } from "@/utils/apiConfig";
 import axios from "axios";
+import { isRoleAllowedOnSite, roleDeniedMessage } from "@/utils/siteHost";
 
 // JWT payload 의 auth 클레임 (ADMIN / TRAINER)
 const getRoleFromToken = (token: string): string => {
@@ -39,9 +40,9 @@ export const authService = {
       }
 
       const role = getRoleFromToken(tokenValue);
-      if (role !== "ADMIN" && role !== "TRAINER") {
-        // 관리자·트레이너가 아니면 토큰을 저장하지 않는다
-        throw { status: 403, message: "관리자 페이지 이용 권한이 없는 계정입니다." };
+      if (!isRoleAllowedOnSite(role)) {
+        // 이 도메인에서 허용되지 않는 role 이면 토큰을 저장하지 않는다 (cms=ADMIN, teacher=TRAINER)
+        throw { status: 403, message: roleDeniedMessage() };
       }
       localStorage.setItem("token", tokenValue);
       localStorage.setItem("role", role);

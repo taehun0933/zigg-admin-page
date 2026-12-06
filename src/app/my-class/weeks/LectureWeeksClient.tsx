@@ -1,5 +1,6 @@
 "use client";
 
+import LectureReferenceMedia from "@/components/admin/LectureReferenceMedia";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
@@ -18,6 +19,7 @@ import {
   LectureSubmission,
   LectureWeekDetail,
   addLectureReference,
+  youtubeIdOf,
   deleteLectureReference,
   getLectureWeeks,
   getMyLecture,
@@ -336,6 +338,7 @@ function WeekSection({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -362,8 +365,34 @@ function WeekSection({
     }
   };
 
+  const onAddYoutube = async () => {
+    const url = youtubeUrl.trim();
+    if (!url || !title.trim()) return;
+    if (!youtubeIdOf(url)) {
+      setError("유튜브 링크 형식이 아니에요. (예: https://youtu.be/…)");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(
+        await addLectureReference(lectureId, week.weekId, {
+          title: title.trim(),
+          youtubeUrl: url,
+        }),
+      );
+      setTitle("");
+      setYoutubeUrl("");
+    } catch (err) {
+      console.error(err);
+      setError("링크 추가에 실패했어요. 다시 시도해주세요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onDelete = async (referenceId: number) => {
-    if (busy || !window.confirm("이 레퍼런스 영상을 삭제할까요?")) return;
+    if (busy || !window.confirm("이 레퍼런스를 삭제할까요?")) return;
     setBusy(true);
     setError(null);
     try {
@@ -439,17 +468,10 @@ function WeekSection({
                 gap: 6,
               }}
             >
-              <video
-                src={r.video.url}
-                poster={r.video.thumbnailUrl ?? undefined}
-                controls
-                playsInline
-                style={{
-                  width: "100%",
-                  aspectRatio: "16 / 9",
-                  borderRadius: 10,
-                  background: "#000",
-                }}
+              <LectureReferenceMedia
+                videoUrl={r.video?.url}
+                posterUrl={r.video?.thumbnailUrl}
+                youtubeUrl={r.youtubeUrl}
               />
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span
@@ -486,7 +508,7 @@ function WeekSection({
       )}
 
       {editable && (
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <input
             value={title}
             disabled={busy}
@@ -531,6 +553,50 @@ function WeekSection({
             onChange={onPickVideo}
             hidden
           />
+          <div style={{ display: "flex", gap: 8, flexBasis: "100%" }}>
+            <input
+              value={youtubeUrl}
+              disabled={busy}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              placeholder="또는 유튜브 링크 붙여넣기 (위에 제목 입력)"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: 40,
+                borderRadius: 10,
+                border: "1px solid var(--admin-border)",
+                padding: "0 12px",
+                fontSize: 14,
+                outline: "none",
+                color: "var(--admin-ink)",
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy || !title.trim() || !youtubeUrl.trim()}
+              onClick={onAddYoutube}
+              style={{
+                flexShrink: 0,
+                height: 40,
+                padding: "0 16px",
+                borderRadius: 10,
+                border: "1px solid var(--admin-border)",
+                background: "#fff",
+                color:
+                  busy || !title.trim() || !youtubeUrl.trim()
+                    ? "var(--admin-ink-3)"
+                    : "var(--admin-ink-2)",
+                fontWeight: 600,
+                fontSize: 13,
+                cursor:
+                  busy || !title.trim() || !youtubeUrl.trim()
+                    ? "not-allowed"
+                    : "pointer",
+              }}
+            >
+              링크 추가
+            </button>
+          </div>
         </div>
       )}
       {error && (

@@ -1,5 +1,6 @@
 "use client";
 
+import LectureReferenceMedia from "@/components/admin/LectureReferenceMedia";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
@@ -255,12 +256,10 @@ function WeekRow({ week }: { week: LectureWeekDetail }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 10 }}>
           {week.references.map((r) => (
             <div key={r.referenceId} style={{ width: 220, display: "flex", flexDirection: "column", gap: 6 }}>
-              <video
-                src={r.video.url}
-                poster={r.video.thumbnailUrl ?? undefined}
-                controls
-                playsInline
-                style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 10, background: "#000" }}
+              <LectureReferenceMedia
+                videoUrl={r.video?.url}
+                posterUrl={r.video?.thumbnailUrl}
+                youtubeUrl={r.youtubeUrl}
               />
               <span
                 style={{

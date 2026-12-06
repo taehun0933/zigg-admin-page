@@ -304,13 +304,6 @@ export function LectureDetailModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const row = (label: string, value: React.ReactNode) => (
-    <div style={{ display: "flex", gap: 12, fontSize: 13, padding: "8px 0", borderBottom: "1px solid var(--admin-border)" }}>
-      <span style={{ width: 84, flexShrink: 0, color: "var(--admin-ink-3)", fontWeight: 600 }}>{label}</span>
-      <span style={{ minWidth: 0, wordBreak: "break-word" }}>{value}</span>
-    </div>
-  );
-
   return (
     <div
       onClick={onClose}
@@ -359,53 +352,69 @@ export function LectureDetailModal({
           <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 12px", letterSpacing: -0.4 }}>
             {lecture.title}
           </h2>
-          {row("트레이너", lecture.trainerEmail ?? "-")}
-          {row("장르 / 난이도", `${GENRE_LABEL[lecture.genre]} · ${LEVEL_LABEL[lecture.level]}`)}
-          {row("모집 인원", capacityText(lecture))}
-          {row("수강료", formatPrice(lecture.price))}
-          {row("운영 방식", lecture.operationType === "ALWAYS" ? "상시 운영" : `시즌제 (${periodText(lecture)})`)}
-          {row("신청일", formatYmd(lecture.createAt))}
-          {lecture.rejectReason && row("반려 사유", lecture.rejectReason)}
-          <div style={{ fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", padding: "14px 0" }}>
-            {lecture.description}
-          </div>
-          {lecture.weeks.length > 0 && (
-            <div style={{ paddingBottom: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--admin-ink-3)", marginBottom: 4 }}>
-                주차 구성 ({lecture.weeks.length}주)
-              </div>
-              {lecture.weeks.map((w) => row(`${w.weekNo}주차`, w.title))}
-            </div>
-          )}
-          {lecture.images.length > 0 && (
-            <MediaSection title={`이미지 (${lecture.images.length})`}>
-              {lecture.images.map((img) => (
-                <a key={img.imageId} href={img.url} target="_blank" rel="noreferrer">
-                  <img
-                    src={img.url}
-                    alt=""
-                    style={{ width: 120, aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, display: "block" }}
-                  />
-                </a>
-              ))}
-            </MediaSection>
-          )}
-          {lecture.introVideos.length > 0 && (
-            <MediaSection title={`소개 영상 (${lecture.introVideos.length})`}>
-              {lecture.introVideos.map((v) => (
-                <video
-                  key={v.videoId}
-                  src={v.url}
-                  poster={v.thumbnailUrl ?? undefined}
-                  controls
-                  playsInline
-                  style={{ width: 260, maxHeight: 240, borderRadius: 8, background: "#000" }}
-                />
-              ))}
-            </MediaSection>
-          )}
+          <LectureInfoRows lecture={lecture} />
         </div>
       </div>
     </div>
+  );
+}
+
+/* ===== 클래스 운영 정보 (상세 모달·트레이너 관리 화면 "운영 정보" 탭 공용) ===== */
+export function LectureInfoRows({ lecture, showTrainer = true }: { lecture: Lecture; showTrainer?: boolean }) {
+  const row = (label: string, value: React.ReactNode) => (
+    <div style={{ display: "flex", gap: 12, fontSize: 13, padding: "8px 0", borderBottom: "1px solid var(--admin-border)" }}>
+      <span style={{ width: 84, flexShrink: 0, color: "var(--admin-ink-3)", fontWeight: 600 }}>{label}</span>
+      <span style={{ minWidth: 0, wordBreak: "break-word" }}>{value}</span>
+    </div>
+  );
+
+  return (
+    <>
+      {showTrainer && row("트레이너", lecture.trainerEmail ?? "-")}
+      {row("장르 / 난이도", `${GENRE_LABEL[lecture.genre]} · ${LEVEL_LABEL[lecture.level]}`)}
+      {row("모집 인원", capacityText(lecture))}
+      {row("수강료", formatPrice(lecture.price))}
+      {row("운영 방식", lecture.operationType === "ALWAYS" ? "상시 운영" : `시즌제 (${periodText(lecture)})`)}
+      {row("신청일", formatYmd(lecture.createAt))}
+      {lecture.rejectReason && row("반려 사유", lecture.rejectReason)}
+      <div style={{ fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", padding: "14px 0" }}>
+        {lecture.description}
+      </div>
+      {lecture.weeks.length > 0 && (
+        <div style={{ paddingBottom: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--admin-ink-3)", marginBottom: 4 }}>
+            주차 구성 ({lecture.weeks.length}주)
+          </div>
+          {lecture.weeks.map((w) => row(`${w.weekNo}주차`, w.title))}
+        </div>
+      )}
+      {lecture.images.length > 0 && (
+        <MediaSection title={`이미지 (${lecture.images.length})`}>
+          {lecture.images.map((img) => (
+            <a key={img.imageId} href={img.url} target="_blank" rel="noreferrer">
+              <img
+                src={img.url}
+                alt=""
+                style={{ width: 120, aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 8, display: "block" }}
+              />
+            </a>
+          ))}
+        </MediaSection>
+      )}
+      {lecture.introVideos.length > 0 && (
+        <MediaSection title={`소개 영상 (${lecture.introVideos.length})`}>
+          {lecture.introVideos.map((v) => (
+            <video
+              key={v.videoId}
+              src={v.url}
+              poster={v.thumbnailUrl ?? undefined}
+              controls
+              playsInline
+              style={{ width: 260, maxHeight: 240, borderRadius: 8, background: "#000" }}
+            />
+          ))}
+        </MediaSection>
+      )}
+    </>
   );
 }

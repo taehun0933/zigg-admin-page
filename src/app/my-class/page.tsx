@@ -15,7 +15,8 @@ import {
 } from "@/components/admin/LectureParts";
 import { Lecture, getMyLectures } from "@/apis/lecture";
 
-// 트레이너 — 내 클래스 (상단 탭: 신청 현황 | 운영 중)
+// 트레이너 — 내 클래스 (상단 탭: 신청 현황 | 운영 중, 기본 = 운영 중)
+// 운영 중 카드는 눌러서 바로 관리 화면으로 (운영 정보는 관리 화면의 "운영 정보" 탭)
 type Tab = "REQUESTS" | "RUNNING";
 
 const MyClassPage: React.FC = () => {
@@ -23,7 +24,7 @@ const MyClassPage: React.FC = () => {
   const router = useRouter();
   const [data, setData] = useState<Lecture[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>("REQUESTS");
+  const [tab, setTab] = useState<Tab>("RUNNING");
   const [openId, setOpenId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -115,7 +116,11 @@ const MyClassPage: React.FC = () => {
               <LectureCard
                 key={l.lectureId}
                 lecture={l}
-                onOpen={() => setOpenId(l.lectureId)}
+                onOpen={() =>
+                  tab === "RUNNING"
+                    ? router.push(`/my-class/weeks?id=${l.lectureId}`)
+                    : setOpenId(l.lectureId)
+                }
                 footer={
                   l.status === "REJECTED" || l.status === "PENDING" ? (
                     <button

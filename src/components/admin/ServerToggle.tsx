@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { getApiMode, setApiMode, type ApiMode } from "@/utils/apiConfig";
+import { getApiMode, isPartnerContext, setApiMode, type ApiMode } from "@/utils/apiConfig";
 
 interface ServerToggleProps {
   /** true면 라벨("서버") 숨김 — 좁은 자리용 */
@@ -27,7 +27,8 @@ const ServerToggle: React.FC<ServerToggleProps> = ({ compact = false }) => {
     return () => window.removeEventListener("api-mode-change", handler);
   }, []);
 
-  if (!mounted) return null;
+  // 엔터사 페이지는 항상 prod — 서버 전환 버튼 없음
+  if (!mounted || isPartnerContext()) return null;
 
   const requestSwitch = (next: ApiMode) => {
     if (next === mode) return;

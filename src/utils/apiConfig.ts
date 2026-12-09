@@ -7,8 +7,16 @@ const PROD_URL = process.env.NEXT_PUBLIC_API_URL_PROD ?? "https://prod.achoom-zi
 
 export type ApiMode = "dev" | "prod";
 
+/** 엔터사 페이지는 랜딩처럼 dev/prod 전환 없이 항상 prod 서버 (partner 도메인 또는 /partner 화면) */
+export function isPartnerContext(): boolean {
+  if (typeof window === "undefined") return false;
+  const { hostname, pathname } = window.location;
+  return hostname.toLowerCase().startsWith("partner.") || pathname === "/partner" || pathname.startsWith("/partner/");
+}
+
 export function getApiMode(): ApiMode {
   if (typeof window === "undefined") return "dev";
+  if (isPartnerContext()) return "prod";
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored === "dev" || stored === "prod") return stored;
   return "dev";

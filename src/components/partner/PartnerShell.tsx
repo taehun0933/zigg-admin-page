@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import ServerToggle from "@/components/admin/ServerToggle";
 import { getPartnerMe } from "@/apis/partner";
 import { PartnerApplication } from "@/types/partner";
 import s from "./partner.module.css";
@@ -68,7 +67,6 @@ export default function PartnerShell({ children }: { children: React.ReactNode }
             ))}
           </nav>
           <div className={s.spacer} />
-          <ServerToggle compact />
           <div className={s.company} title={me?.companyName ?? ""}>
             <CompanyLogo url={me?.logoUrl ?? null} name={me?.companyName ?? ""} size={30} />
             <span className={s.companyName}>{me?.companyName ?? " "}</span>

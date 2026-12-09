@@ -390,7 +390,7 @@ const AuditionDetailPage: React.FC = () => {
       setPassFinalizedAt(r.finalizedAt);
       setPassedCount(r.passedCount);
       setPassFinalizeOpen(false);
-      window.alert(`합격이 확정됐어요.\n합격자 ${r.passedCount}명 · 알림 ${r.notifiedUserCount}명 발송`);
+      window.alert(`합격이 확정됐어요.\n합격자 ${r.passedCount}명`);
       // 합격자 표시가 반영되도록 최종 합격 목록으로
       if (filter === "passed") fetchPage(0, true);
       else setFilter("passed");
@@ -632,7 +632,7 @@ const AuditionDetailPage: React.FC = () => {
                     style={{ ...btnSecondary, color: "#fff", background: "#6b3ec9", border: "1px solid transparent" }}
                     onClick={() => setPassFinalizeOpen(true)}
                     disabled={!finalizeStateKnown}
-                    title="합격 후보를 최종 합격으로 확정하고 알림을 보냅니다 (되돌릴 수 없음)"
+                    title="합격 후보를 최종 합격으로 확정합니다 (되돌릴 수 없음, 알림은 보내지 않음)"
                   >
                     <StarIcon filled size={13} /> 합격 확정(오디션 마무리) · 후보 {nfmt(passCandidateCount)}
                   </button>

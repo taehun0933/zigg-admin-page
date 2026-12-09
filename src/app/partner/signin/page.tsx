@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/apis/login";
 import { getStoredRole, homePathOf } from "@/components/admin/useAdminAuthGuard";
 import AuthShell, { authStyles as s } from "@/components/auth/AuthShell";
+import PartnerShowcase from "@/components/auth/PartnerShowcase";
 
 // 엔터사 파트너 로그인 — 이메일·비밀번호 (승인된 ENTERTAINMENT 계정)
 export default function PartnerSignInPage() {
@@ -52,7 +53,7 @@ export default function PartnerSignInPage() {
   };
 
   return (
-    <AuthShell badge="FOR PARTNERS">
+    <AuthShell badge="FOR PARTNERS" aside={<PartnerShowcase />}>
       <img className={s.zmark} src="/auth/zigg-icon.webp" alt="" />
       <div className={s.kick}>ZIGG PARTNERS</div>
       <h1 className={s.title}>

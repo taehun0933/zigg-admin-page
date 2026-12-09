@@ -1,0 +1,594 @@
+/* 엔터사 로그인 소개 — FeedbackShowcase(showcase.module.css)의 틀(탭·프레임·캡션)을 그대로 쓰고
+   장면 3개만 여기서 그린다. 색 변수(--violet, --blue-light, --tape, --frame …)는 auth/showcase 에서 상속. */
+
+.grad {
+  background: linear-gradient(100deg, var(--blue-light), #fff 45%, var(--violet-soft));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 흐린 배경 사진 위 보라·하늘 톤 (로그인 사진벽과 같은 색감) */
+.tint {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 80% at 0% 0%, rgba(138, 56, 245, 0.32), transparent 60%),
+    radial-gradient(60% 70% at 100% 100%, rgba(47, 140, 240, 0.22), transparent 60%);
+}
+
+/* ---------- 1. 오디션 열기 ---------- */
+.openScene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.phone {
+  position: relative;
+  height: 92%;
+  aspect-ratio: 9 / 17.5;
+  border-radius: 26px;
+  padding: 7px;
+  background: #0b0916;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 6px rgba(255, 255, 255, 0.03);
+  animation: phoneIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes phoneIn {
+  from {
+    transform: translateY(18px) scale(0.96);
+    opacity: 0;
+  }
+}
+.notch {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  width: 34%;
+  height: 12px;
+  margin-left: -17%;
+  border-radius: 99px;
+  background: #000;
+  z-index: 2;
+}
+.screen {
+  height: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #120d24;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  --brand: #ff3d7f; /* 팔레트에서 고른 브랜드 컬러 */
+}
+.hero {
+  position: relative;
+  flex: none;
+  height: 42%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 10px;
+  gap: 4px;
+}
+.hero > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.heroShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, rgba(10, 6, 24, 0.95)),
+    linear-gradient(140deg, color-mix(in srgb, var(--brand) 45%, transparent), transparent 60%);
+}
+.chip {
+  position: relative;
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--brand);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.hero b {
+  position: relative;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+.block {
+  padding: 0 10px;
+}
+.block small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.tags {
+  display: flex;
+  gap: 4px;
+}
+.tags span {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.timeline li {
+  position: relative;
+  padding-left: 12px;
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.timeline b {
+  margin-right: 3px;
+  font-weight: 800;
+  color: #fff;
+}
+.highlight {
+  margin: auto 10px 10px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+/* 브랜드 컬러 팔레트 — 왼쪽 위 */
+.palette {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--frame);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+}
+.palette i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.swatchOn {
+  box-shadow: 0 0 0 2px #120d24, 0 0 0 3.5px #fff;
+}
+.palette span {
+  margin-left: 2px;
+}
+/* 관리자 심사 → 앱 공개 (오른쪽 아래) */
+.review {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+}
+.review > span {
+  grid-area: 1 / 1;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.8);
+}
+.reviewWait {
+  background: rgba(40, 32, 8, 0.9);
+  color: var(--tape);
+  border: 1px solid rgba(255, 216, 77, 0.4);
+  animation: hideAt 7s steps(1) both;
+}
+.reviewLive {
+  background: rgba(8, 30, 44, 0.92);
+  color: var(--blue-light);
+  border: 1px solid rgba(107, 202, 255, 0.45);
+  animation: showAt 7s steps(1) both;
+}
+@keyframes hideAt {
+  0% { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+@keyframes showAt {
+  0% { opacity: 0; }
+  55%, 100% { opacity: 1; }
+}
+
+/* ---------- 2. 지원자 보기 ---------- */
+.gridScene {
+  position: absolute;
+  inset: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(80% 60% at 100% 0%, rgba(47, 140, 240, 0.18), transparent 60%),
+    radial-gradient(70% 60% at 0% 100%, rgba(138, 56, 245, 0.2), transparent 60%),
+    #100b22;
+}
+.gridTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.gridTop b {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gridTop span {
+  flex: none;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.card {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 0.3s ease;
+}
+.card > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cardShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgba(8, 5, 22, 0.95));
+}
+.play {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+}
+.star {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--tape);
+  color: #231a00;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.6);
+}
+.star img,
+.play img,
+.lock svg,
+.sent img {
+  flex: none;
+}
+.cardBody {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cardBody b {
+  font-size: 13px;
+  font-weight: 800;
+}
+.cardBody small {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 하나씩 합격 후보로 체크되는 연출 */
+.pick1,
+.pick2 {
+  animation: pickBorder 7s ease both;
+}
+.pick2 {
+  animation-delay: 1.2s;
+}
+.pick1 .star,
+.pick2 .star {
+  animation: starPop 7s ease both;
+}
+.pick2 .star {
+  animation-delay: 1.2s;
+}
+@keyframes pickBorder {
+  0%, 25% { border-color: rgba(255, 255, 255, 0.1); }
+  30%, 100% { border-color: var(--tape); box-shadow: 0 0 0 3px rgba(255, 216, 77, 0.18); }
+}
+@keyframes starPop {
+  0%, 25% { opacity: 0; transform: scale(0.6); }
+  30% { opacity: 1; transform: scale(1.12); }
+  34%, 100% { opacity: 1; transform: scale(1); }
+}
+
+/* ---------- 3. 합격 확정 ---------- */
+.passScene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px;
+  overflow: hidden;
+}
+.passRow {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+.passCard {
+  position: relative;
+  display: flex;
+  width: min(220px, 46%);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--frame);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.9);
+  animation: cardUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes cardUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.passCard > img {
+  flex: none;
+  width: 38%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.passBody {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.passBody b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.passBody small {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
+/* 연락처 — 흐림 → 선명 */
+.contact {
+  margin-top: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(107, 202, 255, 0.14);
+  color: var(--blue-light);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: reveal 0.8s ease both;
+}
+@keyframes reveal {
+  from {
+    filter: blur(5px);
+    opacity: 0.35;
+  }
+}
+/* 합격 도장 */
+.stamp {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 2px solid #ff5c8a;
+  color: #ff5c8a;
+  background: rgba(30, 6, 16, 0.6);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  transform: rotate(-10deg);
+  animation: stamp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-10deg) scale(2.2);
+  }
+}
+/* 합격자 폰으로 가는 앱 알림 */
+.push {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: min(340px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(250, 250, 255, 0.95);
+  color: #16121f;
+  box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.8);
+  transform: translate(-50%, -140%);
+  animation: push 9s ease both;
+}
+.push > img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #0b0916;
+}
+.push b {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+}
+.push p {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+@keyframes push {
+  0%, 38% { transform: translate(-50%, -140%); }
+  44%, 100% { transform: translate(-50%, 0); }
+}
+.sent {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--frame);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  animation: cardUp 0.6s 3.2s ease both;
+}
+
+/* ---------- 반응형 (로그인 화면 기준값 520px · 360px) ---------- */
+@media (max-width: 520px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card:nth-child(n + 3) {
+    display: none;
+  }
+  /* 폰과 겹치지 않게 — 좁은 화면에선 팔레트 숨김 */
+  .palette {
+    display: none;
+  }
+  .passRow {
+    gap: 8px;
+  }
+  .passCard {
+    width: 48%;
+  }
+  .passCard > img {
+    width: 34%;
+  }
+  .passBody {
+    padding: 8px;
+  }
+  .contact {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone,
+  .reviewWait,
+  .reviewLive,
+  .pick1,
+  .pick2,
+  .star,
+  .passCard,
+  .contact,
+  .stamp,
+  .push,
+  .sent {
+    animation: none;
+  }
+  /* 정지 화면: 완료 상태로 */
+  .reviewWait {
+    opacity: 0;
+  }
+  .pick1 .star,
+  .pick2 .star {
+    opacity: 1;
+    transform: none;
+  }
+  .pick1,
+  .pick2 {
+    border-color: var(--tape);
+  }
+  .push {
+    transform: translate(-50%, 0);
+  }
+}

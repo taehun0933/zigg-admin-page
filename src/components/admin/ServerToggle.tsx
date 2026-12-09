@@ -42,7 +42,10 @@ const ServerToggle: React.FC<ServerToggleProps> = ({ compact = false }) => {
     setIsLoggedIn(false);
     setPending(null);
     // 로그인 화면에선 그 자리에 머물고, 관리 화면에선 관리자 로그인으로
-    if (pathname !== "/signin" && pathname !== "/admin-signin") router.push("/admin-signin");
+    // 엔터사 화면은 엔터사 로그인으로
+    if (pathname === "/partner" || pathname.startsWith("/partner/")) {
+      if (pathname !== "/partner/signin" && pathname !== "/partner/signup") router.push("/partner/signin");
+    } else if (pathname !== "/signin" && pathname !== "/admin-signin") router.push("/admin-signin");
   };
 
   return (

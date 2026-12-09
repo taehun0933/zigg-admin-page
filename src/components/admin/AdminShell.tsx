@@ -25,6 +25,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { id: "dashboard", label: "대시보드", icon: "home", path: "/dashboard" },
   { id: "auditions", label: "오디션 관리", icon: "star", path: "/audition" },
+  { id: "entertainment", label: "엔터사 관리", icon: "flag", path: "/entertainment" },
   { id: "challenges", label: "챌린지 관리", icon: "award", path: "/challenge" },
   { id: "boards", label: "게시판 관리", icon: "community", path: "/board" },
   { id: "notices", label: "공지사항", icon: "speaker", path: "/notice" },

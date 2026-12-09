@@ -24,6 +24,9 @@ import { countryNameKo } from "@/utils/countryName";
 import { cdnImage, cdnImgError } from "@/utils/cdnImage";
 import { Audition } from "@/app/audition/page";
 import HelpDot from "@/components/admin/HelpDot";
+import PassFinalizeModal from "@/components/pass/PassFinalizeModal";
+import { StarIcon } from "@/components/partner/PassApplicantCard";
+import { finalizeAdminAuditionPass, setAdminPassCandidate } from "@/apis/partnerAdmin";
 
 const nfmt = (n: number) => n.toLocaleString("ko-KR");
 // Sticky 영역 합산(탑바 60 + 칩/필터 sticky 약 132). 스크롤 점프·인덱스 계산 시 사용.
@@ -38,6 +41,8 @@ const FILTERS: FilterOpt[] = [
   { id: "scrap", label: "북마크" },
   { id: "like", label: "합격자" },
   { id: "acceptFeedback", label: "피드백 수락" },
+  { id: "passCandidate", label: "합격 후보" },
+  { id: "passed", label: "최종 합격" },
 ];
 
 const CHIP_COLORS = ["#007aff", "#2dbd6f", "#cc7a00", "#c0337a", "#6b3ec9", "#1a1a1f"];
@@ -91,6 +96,15 @@ const AuditionDetailPage: React.FC = () => {
     string | null | undefined
   >(undefined);
 
+  // 합격 확정(오디션 마무리) — 되돌릴 수 없음. 후보 수는 토글할 때마다 로컬 반영
+  const [passFinalizedAt, setPassFinalizedAt] = useState<string | null>(null);
+  const [passCandidateCount, setPassCandidateCount] = useState(0);
+  const [passedCount, setPassedCount] = useState(0);
+  // 엔터사 오디션은 합격을 엔터사가 확정 → 관리자는 읽기 전용 (서버도 400)
+  const [partnerCompany, setPartnerCompany] = useState<string | null>(null);
+  const [passFinalizeOpen, setPassFinalizeOpen] = useState(false);
+  const [passFinalizing, setPassFinalizing] = useState(false);
+
   // 북마크 클릭 시 스크롤할 대상(아직 로드 안 됐을 수 있어 effect로 처리)
   const [scrollTarget, setScrollTarget] = useState<number | null>(null);
 
@@ -133,10 +147,19 @@ const AuditionDetailPage: React.FC = () => {
     if (!ready || !id) return;
     setLocalFinalizedAt(null);
     setServerFinalizedAt(undefined);
+    setPassFinalizedAt(null);
+    setPassCandidateCount(0);
+    setPassedCount(0);
+    setPartnerCompany(null);
     let cancelled = false;
     getAuditionDetail(id)
       .then((detail) => {
-        if (!cancelled) setServerFinalizedAt(detail.feedbackFinalizedAt ?? null);
+        if (cancelled) return;
+        setServerFinalizedAt(detail.feedbackFinalizedAt ?? null);
+        setPassFinalizedAt(detail.passFinalizedAt ?? null);
+        setPassCandidateCount(detail.passCandidateCount ?? 0);
+        setPassedCount(detail.passedCount ?? 0);
+        setPartnerCompany(detail.partnerUserId != null ? detail.partnerCompanyName || "엔터사" : null);
       })
       .catch(() => {
         // 상세 조회 실패 시 칩 목록 값으로라도 동작하게 null 처리하지 않고 아래 fallback 에 맡김
@@ -346,6 +369,38 @@ const AuditionDetailPage: React.FC = () => {
     [setLikeState],
   );
 
+  // 합격 후보 토글 — 목록에서 빼지 않고 상태만 바꾼다(화면 튐 방지)
+  const togglePassCandidate = useCallback(async (a: AuditionProfileType) => {
+    const next = !a.passCandidate;
+    try {
+      const updated = await setAdminPassCandidate(a.auditionId, a.id, next);
+      const value = updated?.passCandidate ?? next;
+      patchContent(a.id, { passCandidate: value });
+      setSelected((prev) => (prev && prev.id === a.id ? { ...prev, passCandidate: value } : prev));
+      if (value !== !!a.passCandidate) setPassCandidateCount((c) => Math.max(0, c + (value ? 1 : -1)));
+    } catch (e: any) {
+      window.alert(e?.message ?? "합격 후보 변경에 실패했어요.");
+    }
+  }, []);
+
+  const handleFinalizePass = async () => {
+    setPassFinalizing(true);
+    try {
+      const r = await finalizeAdminAuditionPass(id);
+      setPassFinalizedAt(r.finalizedAt);
+      setPassedCount(r.passedCount);
+      setPassFinalizeOpen(false);
+      window.alert(`합격이 확정됐어요.\n합격자 ${r.passedCount}명 · 알림 ${r.notifiedUserCount}명 발송`);
+      // 합격자 표시가 반영되도록 최종 합격 목록으로
+      if (filter === "passed") fetchPage(0, true);
+      else setFilter("passed");
+    } catch (e: any) {
+      window.alert(e?.message ?? "합격 확정에 실패했어요. 다시 시도해 주세요.");
+    } finally {
+      setPassFinalizing(false);
+    }
+  };
+
   const bookmarkCurrent = () => {
     const target = content[currentIdx - 1];
     if (!target) return;
@@ -554,6 +609,32 @@ const AuditionDetailPage: React.FC = () => {
                       : !finalizeStateKnown
                         ? "확인 중…"
                         : "피드백 마무리하기"}
+                  </button>
+                )}
+                {partnerCompany ? (
+                  <span
+                    style={{ ...btnSecondary, color: "#6b3ec9", background: "#f0ecff", border: "1px solid transparent", cursor: "default" }}
+                    title={`${partnerCompany} 오디션 — 합격 후보 선택·확정은 엔터사 포털에서 해요`}
+                  >
+                    <AdminIcon name="flag" size={14} /> 엔터사 오디션 · 합격은 엔터사가 확정
+                    {passFinalizedAt ? ` (확정 ${nfmt(passedCount)}명)` : ""}
+                  </span>
+                ) : passFinalizedAt ? (
+                  <button
+                    style={{ ...btnSecondary, color: "#6b3ec9", background: "#f0ecff", border: "1px solid transparent" }}
+                    title={`합격 확정 시각: ${passFinalizedAt}`}
+                    onClick={() => setFilter("passed")}
+                  >
+                    <AdminIcon name="award" size={14} /> 합격 확정 완료 · {nfmt(passedCount)}명
+                  </button>
+                ) : (
+                  <button
+                    style={{ ...btnSecondary, color: "#fff", background: "#6b3ec9", border: "1px solid transparent" }}
+                    onClick={() => setPassFinalizeOpen(true)}
+                    disabled={!finalizeStateKnown}
+                    title="합격 후보를 최종 합격으로 확정하고 알림을 보냅니다 (되돌릴 수 없음)"
+                  >
+                    <StarIcon filled size={13} /> 합격 확정(오디션 마무리) · 후보 {nfmt(passCandidateCount)}
                   </button>
                 )}
                 <HelpDot placement="bottom">
@@ -794,6 +875,9 @@ const AuditionDetailPage: React.FC = () => {
                   onOpen={setSelected}
                   onScrap={toggleScrap}
                   onLike={toggleLike}
+                  onPassCandidate={togglePassCandidate}
+                  passFinalized={!!passFinalizedAt}
+                  passReadOnly={!!partnerCompany}
                 />
               ))}
             </div>
@@ -843,6 +927,15 @@ const AuditionDetailPage: React.FC = () => {
         />
       </div>
 
+      <PassFinalizeModal
+        open={passFinalizeOpen}
+        auditionTitle={currentAudition?.title ?? "오디션"}
+        candidateCount={passCandidateCount}
+        busy={passFinalizing}
+        onConfirm={handleFinalizePass}
+        onClose={() => setPassFinalizeOpen(false)}
+      />
+
       <ApplicantDetailModal
         applicant={selected}
         feedbackFinalized={!!feedbackFinalizedAt}
@@ -882,6 +975,10 @@ interface ApplicantCardProps {
   onOpen: (a: AuditionProfileType) => void;
   onScrap: (a: AuditionProfileType) => void;
   onLike: (a: AuditionProfileType) => void;
+  onPassCandidate: (a: AuditionProfileType) => void;
+  passFinalized: boolean;
+  /** 엔터사 오디션 — 후보 토글 버튼 숨김(배지만 표시) */
+  passReadOnly: boolean;
 }
 
 // memo: 스크롤 위치(#현재 위치) 변경·페이지 추가 로드 시 기존 카드 수백 개가 다시 그려지지 않게
@@ -892,6 +989,9 @@ const ApplicantCard = React.memo(function ApplicantCard({
   onOpen,
   onScrap,
   onLike,
+  onPassCandidate,
+  passFinalized,
+  passReadOnly,
 }: ApplicantCardProps) {
   const onClick = () => onOpen(applicant);
   const statsText = `${applicant.height}cm · ${applicant.weight}kg · ${applicant.ageOrYear}년생`;
@@ -1029,7 +1129,47 @@ const ApplicantCard = React.memo(function ApplicantCard({
             )}
           </div>
         )}
+        {(applicant.passedAt || applicant.passCandidate) && (
+          <span
+            style={{
+              position: "absolute",
+              top: 8,
+              left: 8,
+              fontSize: 10,
+              fontWeight: 800,
+              padding: "3px 8px",
+              borderRadius: 999,
+              background: applicant.passedAt ? "#6b3ec9" : "#ffb020",
+              color: applicant.passedAt ? "#fff" : "#1a1030",
+            }}
+          >
+            {applicant.passedAt ? "최종 합격" : "합격 후보"}
+          </span>
+        )}
         <div style={{ position: "absolute", bottom: 8, right: 8, display: "flex", gap: 6 }}>
+          {!passReadOnly && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!passFinalized) onPassCandidate(applicant);
+            }}
+            disabled={passFinalized}
+            title={passFinalized ? "합격이 확정된 오디션이에요" : applicant.passCandidate ? "합격 후보 해제" : "합격 후보로 선택"}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              background: applicant.passCandidate || applicant.passedAt ? "#6b3ec9" : "rgba(255,255,255,.92)",
+              color: applicant.passCandidate || applicant.passedAt ? "#fff" : "#6b3ec9",
+              display: "grid",
+              placeItems: "center",
+              opacity: passFinalized && !applicant.passedAt ? 0.5 : 1,
+              cursor: passFinalized ? "default" : "pointer",
+            }}
+          >
+            <StarIcon filled={!!(applicant.passCandidate || applicant.passedAt)} size={14} />
+          </button>
+          )}
           <button
             onClick={(e) => {
               e.stopPropagation();

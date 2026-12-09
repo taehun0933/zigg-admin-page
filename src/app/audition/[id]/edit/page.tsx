@@ -9,6 +9,14 @@ import { useIsMobile } from "@/components/admin/useIsMobile";
 import { getAuditionDetail, deleteAudition } from "@/apis/audition";
 import { getApiBaseUrl } from "@/utils/apiConfig";
 import { getUrlForUploadImage, putImageToPresignedUrl } from "@/apis/media";
+import { uploadAdminAuditionImage } from "@/apis/partnerAdmin";
+import IntroBlockEditor from "@/components/intro/IntroBlockEditor";
+import { DEFAULT_THEME, IntroValue, fromIntroBlocks, isHexColor, toIntroBlocks } from "@/components/intro/introBlocks";
+import { periodText } from "@/components/partner/format";
+import { IntroImage } from "@/types/partner";
+
+// 모듈 레벨 함수 → 블록 카드 memo 유지
+const uploadIntroImage = (file: File): Promise<IntroImage> => uploadAdminAuditionImage(file, "AUDITION_IMAGE");
 
 interface AuditionEditData {
   title: string;
@@ -46,6 +54,9 @@ const AuditionEditPage: React.FC = () => {
   const [imageMeta, setImageMeta] = useState<{ extension: string; width: number; height: number } | null>(null);
   const [currentImageKey, setCurrentImageKey] = useState<string>(""); // 조회 시 표시용
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // 소개 페이지 꾸미기 (테마 색 + 블록)
+  const [intro, setIntro] = useState<IntroValue>({ themeColor: DEFAULT_THEME, blocks: [] });
+  const [isAlwaysOn, setIsAlwaysOn] = useState(false);
 
   const toDateInput = (s?: string) => (s ? new Date(s).toISOString().slice(0, 10) : "");
 
@@ -63,6 +74,11 @@ const AuditionEditPage: React.FC = () => {
           // thumbnailId는 조회 응답에 없을 수 있음 → 새 업로드 시에만 세팅
         });
         setCurrentImageKey(detail.thumbnail?.imageKey ?? "");
+        setIntro({
+          themeColor: detail.themeColor && isHexColor(detail.themeColor) ? detail.themeColor.toUpperCase() : DEFAULT_THEME,
+          blocks: fromIntroBlocks(detail.introBlocks),
+        });
+        setIsAlwaysOn(!!detail.isAlwaysOn);
       } catch {
         alert("오디션 정보를 불러오지 못했습니다.");
       } finally {
@@ -139,6 +155,8 @@ const AuditionEditPage: React.FC = () => {
         qualification: form.qualification,
         startDate: form.startDate,
         endDate: form.endDate,
+        themeColor: intro.themeColor,
+        introBlocks: toIntroBlocks(intro.blocks),
       };
       if (typeof thumbnailIdToSend === "number") payload.thumbnailId = thumbnailIdToSend;
 
@@ -175,8 +193,8 @@ const AuditionEditPage: React.FC = () => {
       <PageShell
         eyebrow="오디션 관리"
         title="오디션 정보 수정"
-        subtitle="오디션의 기본 정보와 썸네일을 수정합니다."
-        maxWidth={880}
+        subtitle="오디션의 기본 정보·썸네일과 앱 소개 페이지를 수정합니다."
+        maxWidth={1280}
         action={
           <button style={btnPrimary} onClick={handleSubmit} disabled={loading || !form}>
             수정하기
@@ -349,6 +367,27 @@ const AuditionEditPage: React.FC = () => {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {!loading && form && (
+          <div style={{ marginTop: 28 }}>
+            <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: -0.4 }}>소개 페이지 꾸미기</div>
+            <div style={{ fontSize: 13, color: "var(--admin-ink-2)", margin: "4px 0 14px" }}>
+              앱 오디션 상세에 보이는 소개예요. 저장은 위의 &lsquo;수정하기&rsquo; 버튼으로 함께 돼요.
+            </div>
+            <IntroBlockEditor
+              value={intro}
+              onChange={setIntro}
+              uploadImage={uploadIntroImage}
+              header={{
+                title: form.title,
+                company: form.company,
+                thumbnailUrl: uploadedPreview || currentImageKey || null,
+                qualification: form.qualification || null,
+                period: form.startDate ? periodText({ startDate: form.startDate, endDate: form.endDate || form.startDate, isAlwaysOn }) : "",
+              }}
+            />
           </div>
         )}
       </PageShell>

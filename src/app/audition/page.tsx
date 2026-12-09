@@ -134,8 +134,7 @@ const AuditionPage: React.FC = () => {
         thumbnailId: contentId,
         endDate: form.isAlwaysOn ? "2999-12-31" : form.endDate,
       };
-      await postNewAudition(finalForm);
-      alert("오디션이 생성되었습니다.");
+      const created = await postNewAudition(finalForm);
       setIsModalOpen(false);
       setUploadedImage(null);
       setImageMeta(null);
@@ -149,6 +148,10 @@ const AuditionPage: React.FC = () => {
         isAlwaysOn: false,
       });
       loadList();
+      // 소개 페이지(블록·테마 색)는 수정 화면의 편집기에서 꾸민다
+      if (created?.id && window.confirm("오디션이 생성되었습니다.\n지금 앱 소개 페이지(블록·테마 색)를 꾸밀까요?")) {
+        router.push(`/audition/${created.id}/edit`);
+      }
     } catch (e) {
       alert("오류 발생: " + String(e));
     }
@@ -430,7 +433,10 @@ const AuditionPage: React.FC = () => {
                 style={inputStyle}
               />
             </Field>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
+              <span style={{ fontSize: 12, color: "var(--admin-ink-3)" }}>
+                앱 소개 페이지(블록·테마 색)는 생성 후 꾸밀 수 있어요.
+              </span>
               <button style={btnPrimary} onClick={handleSubmit}>
                 생성하기
               </button>

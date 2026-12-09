@@ -2,6 +2,7 @@ import { AuditionInfoType } from "@/types/audition";
 import apiClient from "@/utils/apiClient";
 import { handleApiError } from "@/utils/apiError";
 import { AuditionDetailType } from "@/types/audition";
+import type { IntroBlock } from "@/types/partner";
 
 export const getAuditions = async () => {
   try {
@@ -21,6 +22,8 @@ export const postNewAudition = async (body: {
   startDate: string;
   endDate: string;
   isAlwaysOn?: boolean;
+  themeColor?: string | null;
+  introBlocks?: IntroBlock[];
 }) => {
   try {
     const response = await apiClient.post("/auditions", body);
@@ -30,7 +33,7 @@ export const postNewAudition = async (body: {
   }
 };
 
-export type AuditionFilterType = "all" | "scrap" | "like" | "acceptFeedback";
+export type AuditionFilterType = "all" | "scrap" | "like" | "acceptFeedback" | "passCandidate" | "passed";
 
 export const getAuditionInfo = async (body: {
   auditionId: number;
@@ -52,6 +55,10 @@ export const getAuditionInfo = async (body: {
       params.like = true;
     } else if (body.filter === "acceptFeedback") {
       params.acceptFeedback = true;
+    } else if (body.filter === "passCandidate") {
+      params.passCandidate = true;
+    } else if (body.filter === "passed") {
+      params.passed = true;
     }
 
     if (body.name) {

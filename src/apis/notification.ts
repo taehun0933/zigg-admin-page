@@ -89,7 +89,7 @@ export const sendDirectNotification = async (
   }
 };
 
-export type AdminNotificationSendType = "BROADCAST" | "INQUIRY_PROMPT" | "AUDITION" | "DIRECT";
+export type AdminNotificationSendType = "BROADCAST" | "INQUIRY_PROMPT" | "AUDITION" | "DIRECT" | "TRAINER_LECTURE";
 
 /** 관리자 알림 발송 기록 1건 */
 export interface AdminNotificationLog {
@@ -106,6 +106,9 @@ export interface AdminNotificationLog {
   auditionId: number | null;
   senderUserId: number | null;
   senderName: string | null;
+  /** 강사 → 수강생 발송이면 클래스 id / 제목 */
+  lectureId?: number | null;
+  lectureTitle?: string | null;
   /** UTC LocalDateTime ("Z" 없음) */
   createdAt: string;
 }
@@ -121,10 +124,48 @@ export interface AdminNotificationLogPage {
 /** 관리자 알림 발송 기록 (최신순, page 0-base) */
 export const getNotificationHistory = async (
   page = 0,
-  size = 10
+  size = 10,
+  sendType?: AdminNotificationSendType
 ): Promise<AdminNotificationLogPage> => {
   try {
     const res = await apiClient.get<AdminNotificationLogPage>("/notifications/history", {
+      params: { page, size, ...(sendType ? { sendType } : {}) },
+    });
+    return res.data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+};
+
+// ---------- 강사가 받은 알림 전체 (관리자 조회) ----------
+
+export interface AdminTrainerNotification {
+  id: number;
+  type: "TRAINER_APPROVED" | "LECTURE_APPROVED" | "LECTURE_REJECTED" | "LECTURE_SUBMISSION";
+  title: string;
+  body: string | null;
+  data: Record<string, string>;
+  isRead: boolean;
+  trainerUserId: number;
+  trainerName: string | null;
+  /** UTC LocalDateTime ("Z" 없음) */
+  createdAt: string;
+}
+
+export interface AdminTrainerNotificationPage {
+  items: AdminTrainerNotification[];
+  page: number;
+  size: number;
+  totalCount: number;
+  totalPages: number;
+}
+
+export const getTrainerInboxNotifications = async (
+  page = 0,
+  size = 10
+): Promise<AdminTrainerNotificationPage> => {
+  try {
+    const res = await apiClient.get<AdminTrainerNotificationPage>("/notifications/trainer-inbox", {
       params: { page, size },
     });
     return res.data;

@@ -1,4 +1,5 @@
 import apiClient from "@/utils/apiClient";
+import type { AdminNotificationLogPage } from "@/apis/notification";
 import { handleApiError } from "@/utils/apiError";
 import { getApiBaseUrl } from "@/utils/apiConfig";
 import { getFileExtension, getImageDimensions, getVideoDurationSec } from "@/utils/media";
@@ -467,6 +468,42 @@ export async function enrollLectureStudent(lectureId: number, userId: number): P
 export async function unenrollLectureStudent(lectureId: number, userId: number): Promise<LectureStudent[]> {
   try {
     const { data } = await apiClient.delete<LectureStudent[]>(`/lectures/${lectureId}/students/${userId}`);
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+// ---------- 강사 → 수강생 알림 ----------
+
+export interface LectureNoticeRequest {
+  title: string;
+  body: string | null;
+  /** 비우면 수강 중인 전원 */
+  studentIds: number[] | null;
+}
+
+export async function sendLectureNotice(
+  lectureId: number,
+  req: LectureNoticeRequest
+): Promise<{ sentCount: number }> {
+  try {
+    const { data } = await apiClient.post<{ sentCount: number }>(`/trainer/lectures/${lectureId}/notifications`, req);
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function getLectureNoticeHistory(
+  lectureId: number,
+  page = 0,
+  size = 10
+): Promise<AdminNotificationLogPage> {
+  try {
+    const { data } = await apiClient.get<AdminNotificationLogPage>(`/trainer/lectures/${lectureId}/notifications`, {
+      params: { page, size },
+    });
     return data;
   } catch (error) {
     throw handleApiError(error);

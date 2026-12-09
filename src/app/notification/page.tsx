@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { adminCardStyle, btnPrimary, btnSecondary, inputStyle } from "@/components/admin/PageShell";
 import NotificationHistory from "@/components/admin/NotificationHistory";
+import TrainerInboxHistory from "@/components/admin/TrainerInboxHistory";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import UserAvatar from "@/components/admin/UserAvatar";
 import {
@@ -32,7 +33,7 @@ const ellipsisStyle: React.CSSProperties = {
 };
 
 /** 상단 탭 — 전체 유저 발송 / 특정 유저 지정 발송 */
-type TopTab = "broadcast" | "direct" | "history";
+type TopTab = "broadcast" | "direct" | "history" | "trainerInbox";
 
 type Mode = "general" | "audition" | "inquiry_prompt";
 
@@ -273,7 +274,9 @@ const NotificationPage: React.FC = () => {
         title="유저 알림 발송"
         subtitle={
           topTab === "history"
-            ? "관리자가 보낸 전체·개인 알림 기록을 최신순으로 확인합니다."
+            ? "관리자가 보낸 전체·개인 알림과 강사가 수강생에게 보낸 알림을 최신순으로 확인합니다."
+            : topTab === "trainerInbox"
+            ? "강사들이 받은 알림(강사 승인, 클래스 승인·반려, 수강생 과제 제출)과 읽음 여부를 확인합니다."
             : isDirect
               ? "검색으로 선택한 유저에게만 푸시 + 인앱 알림을 발송합니다."
               : "전체 유저에게 푸시 + 인앱 알림을 동시에 발송합니다."
@@ -284,6 +287,7 @@ const NotificationPage: React.FC = () => {
           style={{
             display: "flex",
             gap: 18,
+            flexWrap: "wrap",
             margin: "0 0 16px",
             borderBottom: "1px solid var(--admin-border)",
           }}
@@ -292,6 +296,7 @@ const NotificationPage: React.FC = () => {
             { key: "broadcast" as const, label: "전체 알림" },
             { key: "direct" as const, label: "개인 알림" },
             { key: "history" as const, label: "발송 기록" },
+            { key: "trainerInbox" as const, label: "강사 알림함" },
           ].map((t) => {
             const on = topTab === t.key;
             return (
@@ -875,6 +880,7 @@ const NotificationPage: React.FC = () => {
         </div>
         )}
         {topTab === "history" && <NotificationHistory refreshKey={historyKey} />}
+        {topTab === "trainerInbox" && <TrainerInboxHistory />}
       </PageShell>
 
       {confirmOpen && (

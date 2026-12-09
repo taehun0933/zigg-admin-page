@@ -162,8 +162,8 @@ export interface TrainerProfile {
   profileImages: TrainerProfileImage[]; // 첫 번째가 대표
 }
 
+// 안내 이메일(contactEmail)은 여기서 못 바꾼다 — sendTrainerEmailCode → verifyTrainerEmailCode
 export interface TrainerProfileUpdateRequest {
-  contactEmail: string | null;
   intro: string | null;
   profileImageIds: number[];
 }
@@ -193,4 +193,113 @@ export async function updateMyTrainerProfile(req: TrainerProfileUpdateRequest): 
   } catch (error) {
     throw handleApiError(error);
   }
+}
+
+// ---------- 안내 이메일 변경 (인증번호) ----------
+
+export interface TrainerEmailCodeResponse {
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+}
+
+const notifyProfileUpdated = (data: TrainerProfile) => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(TRAINER_PROFILE_UPDATED_EVENT, { detail: data }));
+  }
+};
+
+/** 새 주소로 6자리 인증번호 발송 (60초에 한 번) */
+export async function sendTrainerEmailCode(email: string): Promise<TrainerEmailCodeResponse> {
+  try {
+    const { data } = await apiClient.post<TrainerEmailCodeResponse>("/trainer/me/email/code", { email });
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+/** 같은 주소 + 같은 번호면 안내 이메일 변경 */
+export async function verifyTrainerEmailCode(email: string, code: string): Promise<TrainerProfile> {
+  try {
+    const { data } = await apiClient.post<TrainerProfile>("/trainer/me/email/verify", { email, code });
+    notifyProfileUpdated(data);
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+/** 로그인 계정 이메일로 되돌리기 */
+export async function resetTrainerContactEmail(): Promise<TrainerProfile> {
+  try {
+    const { data } = await apiClient.delete<TrainerProfile>("/trainer/me/email");
+    notifyProfileUpdated(data);
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+// ---------- 강사 알림함 ----------
+
+export type TrainerNotificationType =
+  | "TRAINER_APPROVED"
+  | "LECTURE_APPROVED"
+  | "LECTURE_REJECTED"
+  | "LECTURE_SUBMISSION";
+
+export interface TrainerNotification {
+  id: number;
+  type: TrainerNotificationType;
+  title: string;
+  body: string | null;
+  data: Record<string, string>;
+  isRead: boolean;
+  createdAt: string; // UTC (Z 없음)
+}
+
+export async function getTrainerNotifications(page = 0): Promise<TrainerNotification[]> {
+  try {
+    const { data } = await apiClient.get<TrainerNotification[]>("/trainer/notifications", { params: { page } });
+    return data;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function getTrainerUnreadCount(): Promise<number> {
+  try {
+    const { data } = await apiClient.get<{ count: number }>("/trainer/notifications/unread-count");
+    return data.count ?? 0;
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function markTrainerNotificationRead(id: number): Promise<void> {
+  try {
+    await apiClient.patch(`/trainer/notifications/${id}/read`);
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+export async function markAllTrainerNotificationsRead(): Promise<void> {
+  try {
+    await apiClient.patch("/trainer/notifications/read-all");
+  } catch (error) {
+    throw handleApiError(error);
+  }
+}
+
+/** 알림을 눌렀을 때 이동할 강사 화면 */
+export function trainerNotificationPath(n: TrainerNotification): string {
+  const lectureId = n.data.lectureId;
+  if (n.type === "LECTURE_SUBMISSION" && lectureId) {
+    const submissionId = n.data.submissionId;
+    return submissionId
+      ? `/my-class/submission?id=${lectureId}&sid=${submissionId}`
+      : `/my-class/weeks?id=${lectureId}&tab=SUBMISSIONS`;
+  }
+  return "/my-class";
 }

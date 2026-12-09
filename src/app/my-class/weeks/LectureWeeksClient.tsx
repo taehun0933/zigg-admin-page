@@ -7,6 +7,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import PageShell, { btnSecondary } from "@/components/admin/PageShell";
 import { useAdminAuthGuard } from "@/components/admin/useAdminAuthGuard";
 import LectureSubmissionsByWeek from "@/components/admin/LectureSubmissionsByWeek";
+import LectureNoticePanel from "@/components/admin/LectureNoticePanel";
 import {
   EmptyState,
   LectureInfoRows,
@@ -29,12 +30,14 @@ import {
   uploadLectureVideo,
 } from "@/apis/lecture";
 
-type Tab = "WEEKS" | "STUDENTS" | "SUBMISSIONS" | "INFO";
+type Tab = "WEEKS" | "STUDENTS" | "SUBMISSIONS" | "NOTICE" | "INFO";
+const TAB_IDS: Tab[] = ["WEEKS", "STUDENTS", "SUBMISSIONS", "NOTICE", "INFO"];
 
 // 트레이너 클래스 관리 (탭: 주차·레퍼런스 | 수강생 | 제출 영상 | 운영 정보)
 // 주차 구성은 관리자가 확정 → 트레이너는 주차별 레퍼런스 영상만 올리고 지운다
-const LectureWeeksClient: React.FC<{ lectureId: number | null }> = ({
+const LectureWeeksClient: React.FC<{ lectureId: number | null; initialTab?: string }> = ({
   lectureId,
+  initialTab,
 }) => {
   const ready = useAdminAuthGuard("TRAINER");
   const router = useRouter();
@@ -42,7 +45,10 @@ const LectureWeeksClient: React.FC<{ lectureId: number | null }> = ({
   const [weeks, setWeeks] = useState<LectureWeekDetail[]>([]);
   const [students, setStudents] = useState<LectureStudent[]>([]);
   const [submissions, setSubmissions] = useState<LectureSubmission[]>([]);
-  const [tab, setTab] = useState<Tab>("WEEKS");
+  // ?tab=SUBMISSIONS 처럼 알림에서 바로 해당 탭으로 들어올 수 있게
+  const [tab, setTab] = useState<Tab>(
+    TAB_IDS.includes(initialTab as Tab) ? (initialTab as Tab) : "WEEKS",
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -93,6 +99,8 @@ const LectureWeeksClient: React.FC<{ lectureId: number | null }> = ({
               ? "수강생별 주차 과제 제출 현황이에요. 제출한 과제를 눌러 영상을 보고 피드백을 남겨요."
               : tab === "SUBMISSIONS"
                 ? "수강생이 올린 과제 영상을 주차별로 모아 봐요."
+                : tab === "NOTICE"
+                ? "수강생 앱으로 알림(푸시 + 알림함)을 보내요. 보낸 기록은 관리자도 볼 수 있어요."
                 : "관리자가 확정한 클래스 운영 정보예요. 변경이 필요하면 관리자에게 문의해주세요."
         }
         action={
@@ -121,13 +129,16 @@ const LectureWeeksClient: React.FC<{ lectureId: number | null }> = ({
                   { id: "WEEKS", label: "주차·레퍼런스", count: weeks.length },
                   { id: "STUDENTS", label: "수강생", count: students.length },
                   { id: "SUBMISSIONS", label: "제출 영상", count: submissions.length },
+                  { id: "NOTICE", label: "수강생 알림" },
                   { id: "INFO", label: "운영 정보" },
                 ]}
                 value={tab}
                 onChange={setTab}
               />
             </div>
-            {tab === "INFO" ? (
+            {tab === "NOTICE" ? (
+              <LectureNoticePanel lectureId={lecture.lectureId} students={students} />
+            ) : tab === "INFO" ? (
               <div
                 style={{
                   background: "#fff",

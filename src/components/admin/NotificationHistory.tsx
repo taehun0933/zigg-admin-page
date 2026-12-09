@@ -20,7 +20,14 @@ const TYPE_LABEL: Record<AdminNotificationSendType, { label: string; bg: string;
   AUDITION: { label: "오디션", bg: "var(--admin-good-tint)", fg: "var(--admin-good)" },
   INQUIRY_PROMPT: { label: "문의 안내", bg: "var(--admin-warn-tint)", fg: "var(--admin-warn)" },
   DIRECT: { label: "개인 발송", bg: "var(--admin-bg)", fg: "var(--admin-ink-2)" },
+  TRAINER_LECTURE: { label: "강사 발송", bg: "var(--admin-warn-tint)", fg: "var(--admin-warn)" },
 };
+
+type Filter = "ALL" | "TRAINER_LECTURE";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "ALL", label: "전체" },
+  { id: "TRAINER_LECTURE", label: "강사 → 수강생" },
+];
 
 /** 서버 LocalDateTime 은 UTC 벽시계("Z" 없음) → KST 로 표시 */
 const formatKst = (utc: string) =>
@@ -35,33 +42,58 @@ const formatKst = (utc: string) =>
   });
 
 const targetText = (log: AdminNotificationLog) => {
+  if (log.sendType === "TRAINER_LECTURE") {
+    const n = log.sentCount ?? log.targetUserIds.length;
+    return `수강생 ${n}명`;
+  }
   if (log.sendType !== "DIRECT") return "전체 유저";
   const req = log.requestedCount ?? log.targetUserIds.length;
   const sent = log.sentCount ?? 0;
   return sent === req ? `${req}명` : `${req}명 중 ${sent}명`;
 };
 
+interface NotificationHistoryProps {
+  /** 바뀌면 첫 페이지부터 다시 불러온다 (발송 직후 갱신용) */
+  refreshKey: number;
+  /** 지정하면 이 함수로 불러온다 (강사 화면: 내 클래스 발송 기록). 없으면 관리자 전체 기록 + 종류 필터 */
+  fetchPage?: (page: number, size: number) => Promise<AdminNotificationLogPage>;
+  title?: string;
+  emptyText?: string;
+}
+
 /**
- * 알림 발송 화면 하단의 "발송 기록" — 관리자가 보낸 알림(전체·오디션·문의 안내·개인) 최신순.
- * @param refreshKey 바뀌면 첫 페이지부터 다시 불러온다 (발송 직후 갱신용)
+ * "발송 기록" — 관리자가 보낸 알림(전체·오디션·문의 안내·개인)과 강사가 수강생에게 보낸 알림, 최신순.
  */
-const NotificationHistory: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
+const NotificationHistory: React.FC<NotificationHistoryProps> = ({
+  refreshKey,
+  fetchPage,
+  title = "발송 기록",
+  emptyText = "아직 발송 기록이 없어요.",
+}) => {
   const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState<Filter>("ALL");
   const [data, setData] = useState<AdminNotificationLogPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (p: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setData(await getNotificationHistory(p, PAGE_SIZE));
-    } catch (e: any) {
-      setError(e?.message || "발송 기록을 불러오지 못했어요.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (p: number) => {
+      setLoading(true);
+      setError(null);
+      try {
+        setData(
+          fetchPage
+            ? await fetchPage(p, PAGE_SIZE)
+            : await getNotificationHistory(p, PAGE_SIZE, filter === "ALL" ? undefined : filter)
+        );
+      } catch (e: any) {
+        setError(e?.message || "발송 기록을 불러오지 못했어요.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [fetchPage, filter]
+  );
 
   useEffect(() => {
     setPage(0);
@@ -83,14 +115,36 @@ const NotificationHistory: React.FC<{ refreshKey: number }> = ({ refreshKey }) =
         }}
       >
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>발송 기록</div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
           <div style={{ fontSize: 12, color: "var(--admin-ink-3)", marginTop: 4 }}>
-            관리자가 보낸 알림 {data ? `${data.totalCount.toLocaleString("ko-KR")}건` : ""} · 최신순
+            {data ? `${data.totalCount.toLocaleString("ko-KR")}건` : " "} · 최신순
           </div>
         </div>
-        <button style={btnSecondary} onClick={() => load(page)} disabled={loading}>
-          새로고침
-        </button>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          {!fetchPage &&
+            FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                style={{
+                  height: 32,
+                  padding: "0 12px",
+                  borderRadius: 999,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  border: "1px solid var(--admin-border)",
+                  background: filter === f.id ? "var(--admin-blue-tint)" : "#fff",
+                  color: filter === f.id ? "var(--admin-blue)" : "var(--admin-ink-2)",
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          <button style={btnSecondary} onClick={() => load(page)} disabled={loading}>
+            새로고침
+          </button>
+        </div>
       </div>
 
       <div className="zg-table-scroll" style={{ height: LIST_HEIGHT, overflowY: "auto" }}>
@@ -100,7 +154,7 @@ const NotificationHistory: React.FC<{ refreshKey: number }> = ({ refreshKey }) =
           ) : loading && !data ? (
             <div style={{ ...emptyMsg, height: LIST_HEIGHT }}>불러오는 중…</div>
           ) : items.length === 0 ? (
-            <div style={{ ...emptyMsg, height: LIST_HEIGHT }}>아직 발송 기록이 없어요.</div>
+            <div style={{ ...emptyMsg, height: LIST_HEIGHT }}>{emptyText}</div>
           ) : (
             items.map((log) => <Row key={log.id} log={log} />)
           )}
@@ -131,6 +185,7 @@ const Row: React.FC<{ log: AdminNotificationLog }> = ({ log }) => {
     log.body ?? "",
     log.sendType === "DIRECT" && log.targetUserIds.length ? `대상 userId: ${log.targetUserIds.join(", ")}` : "",
     log.auditionId ? `오디션 #${log.auditionId}` : "",
+    log.lectureTitle ? `클래스: ${log.lectureTitle}` : "",
     log.imageUrls.length ? `이미지 ${log.imageUrls.length}장` : "",
   ]
     .filter(Boolean)
@@ -169,7 +224,7 @@ const Row: React.FC<{ log: AdminNotificationLog }> = ({ log }) => {
           <b style={{ color: "var(--admin-ink)" }}>{log.title}</b>
         </div>
         <div style={{ ...ellipsis, fontSize: 12, color: "var(--admin-ink-3)", marginTop: 2 }}>
-          {log.body || " "}
+          {[log.lectureTitle && `[${log.lectureTitle}]`, log.body].filter(Boolean).join(" ") || " "}
         </div>
       </div>
       <span style={{ color: "var(--admin-ink-2)", ...ellipsis }} title={targetText(log)}>

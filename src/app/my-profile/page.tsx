@@ -9,6 +9,9 @@ import {
   MAX_TRAINER_PROFILE_IMAGES,
   TrainerProfile,
   getMyTrainerProfile,
+  resetTrainerContactEmail,
+  sendTrainerEmailCode,
+  verifyTrainerEmailCode,
   updateMyTrainerProfile,
   uploadTrainerProfileImage,
 } from "@/apis/trainer";
@@ -27,7 +30,6 @@ const MyProfilePage: React.FC = () => {
 
   const [profile, setProfile] = useState<TrainerProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [contactEmail, setContactEmail] = useState("");
   const [intro, setIntro] = useState("");
   const [images, setImages] = useState<ProfileImage[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -36,7 +38,6 @@ const MyProfilePage: React.FC = () => {
 
   const fill = (p: TrainerProfile) => {
     setProfile(p);
-    setContactEmail(p.contactEmail ?? "");
     setIntro(p.intro ?? "");
     setImages(p.profileImages.map((i) => ({ id: i.imageId, url: i.url })));
   };
@@ -81,8 +82,7 @@ const MyProfilePage: React.FC = () => {
       return target ? [target, ...prev.filter((i) => i.id !== id)] : prev;
     });
 
-  const emailInvalid = contactEmail.trim() !== "" && !EMAIL_REGEX.test(contactEmail.trim());
-  const disabled = loading || saving || uploading || emailInvalid || profile === null;
+  const disabled = loading || saving || uploading || profile === null;
 
   const onSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +92,6 @@ const MyProfilePage: React.FC = () => {
     try {
       fill(
         await updateMyTrainerProfile({
-          contactEmail: contactEmail.trim() || null,
           intro: intro.trim() || null,
           profileImageIds: images.map((i) => i.id),
         })
@@ -113,7 +112,7 @@ const MyProfilePage: React.FC = () => {
       <PageShell
         eyebrow="내 정보"
         title="강사 프로필"
-        subtitle="강사 소개와 프로필 사진은 클래스 안내에 쓰여요. 앱 프로필 소개와는 따로 저장돼요."
+        subtitle="강사 소개와 프로필 사진은 클래스 안내에 쓰여요. 앱 프로필 소개와는 따로 저장돼요. 안내 이메일은 인증 즉시 바뀌어요."
         maxWidth={760}
       >
         <form
@@ -133,20 +132,7 @@ const MyProfilePage: React.FC = () => {
             <ReadOnly label="로그인 계정" value={loading ? "" : profile?.accountEmail ?? "소셜 계정"} />
           </div>
 
-          <Field label="안내 받을 이메일 (선택)">
-            <input
-              type="email"
-              value={contactEmail}
-              disabled={loading}
-              onChange={(e) => setContactEmail(e.target.value)}
-              maxLength={255}
-              placeholder={profile?.accountEmail ?? "example@email.com"}
-              style={{ ...inputStyle, borderColor: emailInvalid ? "var(--admin-red-ink)" : "var(--admin-border)" }}
-            />
-            <Hint error={emailInvalid}>
-              {emailInvalid ? "이메일 형식이 올바르지 않아요." : "강사 관련 안내 메일을 받을 주소예요. 비우면 로그인 계정 이메일을 써요."}
-            </Hint>
-          </Field>
+          <ContactEmailField profile={profile} loading={loading} onChanged={fill} />
 
           <Field label="강사 소개">
             <textarea
@@ -248,6 +234,192 @@ const MyProfilePage: React.FC = () => {
   );
 };
 
+// 안내 이메일 변경 — 새 주소로 받은 6자리 인증번호가 맞아야만 바뀐다
+function ContactEmailField({
+  profile,
+  loading,
+  onChanged,
+}: {
+  profile: TrainerProfile | null;
+  loading: boolean;
+  onChanged: (p: TrainerProfile) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null); // 인증번호를 보낸 주소
+  const [code, setCode] = useState("");
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [resendAt, setResendAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  // 남은 시간 표시용 1초 타이머 (카운트다운 중일 때만)
+  useEffect(() => {
+    if (!expiresAt && !resendAt) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [expiresAt, resendAt]);
+
+  const trimmed = email.trim().toLowerCase();
+  const emailInvalid = trimmed !== "" && !EMAIL_REGEX.test(trimmed);
+  const current = profile?.contactEmail ?? profile?.accountEmail ?? null;
+  const sameAsCurrent = trimmed !== "" && trimmed === (profile?.contactEmail ?? "").toLowerCase();
+  const leftSec = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 1000)) : 0;
+  const resendSec = resendAt ? Math.max(0, Math.ceil((resendAt - now) / 1000)) : 0;
+  const codeStep = sentTo !== null && sentTo === trimmed && leftSec > 0;
+  const canSend = !loading && !busy && trimmed !== "" && !emailInvalid && !sameAsCurrent && resendSec === 0;
+  const canVerify = codeStep && !busy && /^\d{6}$/.test(code.trim());
+
+  const send = async () => {
+    if (!canSend) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await sendTrainerEmailCode(trimmed);
+      const t = Date.now();
+      setSentTo(trimmed);
+      setCode("");
+      setNow(t);
+      setExpiresAt(t + res.expiresInSeconds * 1000);
+      setResendAt(t + res.resendAfterSeconds * 1000);
+      setMsg({ kind: "ok", text: `${trimmed} 로 인증번호를 보냈어요. 메일함(스팸함 포함)을 확인해 주세요.` });
+    } catch (e: any) {
+      setMsg({ kind: "error", text: e?.message || "인증번호를 보내지 못했어요." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async () => {
+    if (!canVerify || !sentTo) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      onChanged(await verifyTrainerEmailCode(sentTo, code.trim()));
+      setEmail("");
+      setCode("");
+      setSentTo(null);
+      setExpiresAt(null);
+      setMsg({ kind: "ok", text: "안내 이메일을 바꿨어요." });
+    } catch (e: any) {
+      setMsg({ kind: "error", text: e?.message || "인증에 실패했어요." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      onChanged(await resetTrainerContactEmail());
+      setMsg({ kind: "ok", text: "로그인 계정 이메일로 받도록 바꿨어요." });
+    } catch (e: any) {
+      setMsg({ kind: "error", text: e?.message || "변경에 실패했어요." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mmss = `${Math.floor(leftSec / 60)}:${String(leftSec % 60).padStart(2, "0")}`;
+
+  return (
+    <Field label="안내 받을 이메일">
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ ...inputStyle, flex: "1 1 220px", display: "flex", alignItems: "center", background: "#f6f6f9", color: "var(--admin-ink-2)", overflow: "hidden" }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={current ?? ""}>
+            {loading ? "" : current ?? "등록된 이메일 없음"}
+            {!loading && !profile?.contactEmail && profile?.accountEmail ? " (로그인 계정)" : ""}
+          </span>
+        </div>
+        {profile?.contactEmail && profile.accountEmail && (
+          <button type="button" onClick={reset} disabled={busy} style={secondaryBtn}>
+            로그인 계정 이메일로
+          </button>
+        )}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input
+          type="email"
+          value={email}
+          disabled={loading || busy}
+          onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              send();
+            }
+          }}
+          maxLength={255}
+          placeholder="바꿀 이메일 주소"
+          autoComplete="email"
+          style={{ ...inputStyle, flex: "1 1 220px", borderColor: emailInvalid ? "var(--admin-red-ink)" : "var(--admin-border)" }}
+        />
+        <button type="button" onClick={send} disabled={!canSend} style={canSend ? primaryBtn : disabledBtn}>
+          {resendSec > 0 ? `재발송 ${resendSec}초` : sentTo && sentTo === trimmed ? "인증번호 다시 받기" : "인증번호 받기"}
+        </button>
+      </div>
+
+      {/* 인증번호 줄은 항상 자리를 차지 (보내기 전엔 비활성) */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ position: "relative", flex: "1 1 220px" }}>
+          <input
+            inputMode="numeric"
+            value={code}
+            disabled={!codeStep || busy}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                verify();
+              }
+            }}
+            placeholder="인증번호 6자리"
+            autoComplete="one-time-code"
+            style={{ ...inputStyle, paddingRight: 64, letterSpacing: code ? 4 : 0, background: codeStep ? "#fff" : "#f6f6f9" }}
+          />
+          <span
+            style={{
+              position: "absolute",
+              right: 12,
+              top: 0,
+              height: 42,
+              display: "flex",
+              alignItems: "center",
+              fontSize: 13,
+              fontWeight: 600,
+              color: leftSec > 0 && leftSec <= 60 ? "var(--admin-red-ink)" : "var(--admin-blue)",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {codeStep ? mmss : ""}
+          </span>
+        </div>
+        <button type="button" onClick={verify} disabled={!canVerify} style={canVerify ? primaryBtn : disabledBtn}>
+          {busy && codeStep ? "확인 중…" : "확인"}
+        </button>
+      </div>
+
+      <Hint error={emailInvalid || msg?.kind === "error"}>
+        <span
+          title={msg?.text}
+          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
+          {emailInvalid
+            ? "이메일 형식이 올바르지 않아요."
+            : sameAsCurrent
+            ? "지금 쓰는 주소와 같아요."
+            : msg?.text ??
+              (sentTo && !codeStep && expiresAt
+                ? "인증번호가 만료됐어요. 다시 받아 주세요."
+                : "강사 관련 안내 메일을 받을 주소예요. 새 주소로 받은 인증번호를 입력해야 바뀌어요.")}
+        </span>
+      </Hint>
+    </Field>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
@@ -315,6 +487,24 @@ const removeBtn: React.CSSProperties = {
   color: "#fff",
   fontSize: 13,
   lineHeight: "22px",
+};
+
+const btnBase: React.CSSProperties = {
+  height: 42,
+  padding: "0 16px",
+  borderRadius: 10,
+  fontWeight: 700,
+  fontSize: 13.5,
+  flexShrink: 0,
+};
+const primaryBtn: React.CSSProperties = { ...btnBase, background: "var(--admin-blue)", color: "#fff", cursor: "pointer" };
+const disabledBtn: React.CSSProperties = { ...btnBase, background: "#c4c4cc", color: "#fff", cursor: "not-allowed" };
+const secondaryBtn: React.CSSProperties = {
+  ...btnBase,
+  background: "#fff",
+  color: "var(--admin-ink-2)",
+  border: "1px solid var(--admin-border)",
+  cursor: "pointer",
 };
 
 const inputStyle: React.CSSProperties = {

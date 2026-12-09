@@ -8,5 +8,6 @@ interface LectureWeeksPageProps {
 export default async function LectureWeeksPage({ searchParams }: LectureWeeksPageProps) {
   const params = await searchParams;
   const id = Number(params.id);
-  return <LectureWeeksClient lectureId={Number.isFinite(id) && id > 0 ? id : null} />;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
+  return <LectureWeeksClient lectureId={Number.isFinite(id) && id > 0 ? id : null} initialTab={tab} />;
 }

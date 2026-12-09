@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import AdminIcon from "./AdminIcon";
 import ServerToggle from "./ServerToggle";
+import TrainerNotificationBell from "./TrainerNotificationBell";
 import { useUnansweredInquiryCount } from "./useUnansweredInquiryCount";
 import { usePendingTrainerCount } from "./usePendingTrainerCount";
 import { usePendingLectureCount } from "./usePendingLectureCount";
@@ -548,6 +549,8 @@ const AdminShell: React.FC<AdminShellProps> = ({ children }) => {
           </div>
 
           <div style={{ flex: 1 }} />
+
+          {isTrainer && <TrainerNotificationBell compact={isMobile} />}
 
           <ServerToggle compact={isMobile} />
 
